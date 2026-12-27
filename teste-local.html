@@ -19,7 +19,7 @@ small{color:#777;display:block;margin-top:2px}
 <div id="resumo"></div>
 <div id="lista"></div>
 <script type="module">
-import exifr from 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.esm.mjs';
+import ExifReader from 'https://esm.sh/exifreader@4.26.0';
 const lista=document.getElementById('lista'), resumo=document.getElementById('resumo');
 async function cidade(lat,lon){
   try{
@@ -40,7 +40,7 @@ document.getElementById('f').onchange=async e=>{
     info.innerHTML=`<b>${file.name}</b><small>${file.type||'?'} · ${(file.size/1e6).toFixed(1)} MB</small>`;
     div.append(thumb,info); lista.append(div);
     let gps=null;
-    try{ gps=await exifr.gps(file); }catch(err){}
+    try{ const tg=await ExifReader.load(file,{expanded:true}); if(tg.gps) gps={latitude:tg.gps.Latitude,longitude:tg.gps.Longitude}; }catch(err){}
     if(gps && isFinite(gps.latitude)){
       com++;
       const nome=await cidade(gps.latitude,gps.longitude);
