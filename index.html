@@ -17,7 +17,9 @@
   main { max-width:980px; margin:0 auto; padding:14px 16px 40px; display:grid; gap:22px; grid-template-columns:minmax(0,1fr); }
   @media (min-width:860px){ main { grid-template-columns:360px 1fr; align-items:start; } }
   .preview { position:relative; width:100%; max-width:360px; margin:0 auto; aspect-ratio:9/16; border-radius:18px; overflow:hidden; background:#cfd8df; box-shadow:0 10px 30px rgba(0,0,0,.15); }
-  .preview canvas { width:100%; height:100%; display:block; }
+  .preview canvas, .preview video { width:100%; height:100%; display:block; }
+  .preview video { position:absolute; inset:0; object-fit:cover; background:#000; }
+  .fechar { position:absolute; top:10px; left:10px; font-size:13px; padding:7px 11px; background:rgba(0,0,0,.55); }
   .panel { display:grid; gap:16px; }
   .box { background:#fff; border-radius:14px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   .box h2 { margin:0 0 10px; font-size:15px; }
@@ -57,7 +59,7 @@
   <p>escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis</p>
 </header>
 <main>
-  <div class="preview"><canvas id="view" width="1080" height="1920"></canvas></div>
+  <div class="preview"><canvas id="view" width="1080" height="1920"></canvas><video id="result" playsinline muted loop controls hidden></video><button class="fechar" id="fechar" hidden>✕ editar</button></div>
   <div class="panel">
     <div class="box">
       <h2>1. suas 12 fotos ou vídeos</h2>
@@ -124,8 +126,7 @@
     <div class="box">
       <h2>3. vídeo</h2>
       <div class="btns">
-        <button class="sec" id="play">▶ ver prévia</button>
-        <button id="export">baixar vídeo</button>
+        <button id="export">gerar vídeo</button>
       </div>
       <div class="bar" id="bar"><i></i></div>
       <div class="msg" id="msg"></div>
@@ -569,13 +570,13 @@ async function exportVideo(){
   const name = `recap-2026.${ext}`;
   const file = new File([blob], name, { type: blob.type });
   if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)){
-    msg.innerHTML = `pronto! <a href="#" id="share">toque aqui pra salvar no celular</a>`;
+    msg.innerHTML = `pronto! o vídeo está tocando acima. <a href="#" id="share">toque aqui pra salvar no celular</a>`;
     document.getElementById('share').onclick = e => { e.preventDefault(); navigator.share({ files: [file] }).catch(()=>{}); };
   } else {
     const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    msg.innerHTML = `pronto! se não baixou, <a href="${url}" download="${name}">clique aqui</a>.`;
+    msg.innerHTML = `pronto! o vídeo está tocando acima e já foi baixado. se não baixou, <a href="${url}" download="${name}">clique aqui</a>.`;
   }
-  btn.disabled = false; still();
+  btn.disabled = false; still(); showResult(url);
   return blob;
 }
 async function pickCodec(){
@@ -677,7 +678,13 @@ document.getElementById('after').onchange = e => { state.after = e.target.value;
 document.getElementById('finale').onchange = e => { state.finale = e.target.value === 'on'; if (!playing) still(); };
 document.getElementById('finaleText').oninput = e => { state.finaleText = e.target.value; };
 document.getElementById('bg').onchange = e => { state.bg = e.target.value; if (!playing) still(); };
-document.getElementById('play').onclick = () => { if (playing){ playing = false; still(); } else play(); };
+// o vídeo pronto aparece no lugar da prévia; qualquer mudança volta pro modo de edição
+const result = document.getElementById('result'), fechar = document.getElementById('fechar');
+function showResult(url){ result.src = url; result.hidden = false; fechar.hidden = false; result.play().catch(() => {}); }
+function hideResult(){ if (result.hidden) return; result.pause(); result.hidden = true; fechar.hidden = true; still(); }
+fechar.onclick = hideResult;
+document.querySelector('.panel').addEventListener('input', hideResult);
+document.querySelector('.panel').addEventListener('change', hideResult);
 document.getElementById('export').onclick = exportVideo;
 
 // ---------- exemplo do Instagram ----------
