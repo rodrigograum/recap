@@ -17,9 +17,8 @@
   main { max-width:980px; margin:0 auto; padding:14px 16px 40px; display:grid; gap:22px; grid-template-columns:minmax(0,1fr); }
   @media (min-width:860px){ main { grid-template-columns:360px 1fr; align-items:start; } }
   .preview { position:relative; width:100%; max-width:360px; margin:0 auto; aspect-ratio:9/16; border-radius:18px; overflow:hidden; background:#cfd8df; box-shadow:0 10px 30px rgba(0,0,0,.15); }
-  .preview canvas, .preview video { width:100%; height:100%; display:block; }
-  .preview video { position:absolute; inset:0; object-fit:cover; background:#000; }
-  .fechar { position:absolute; top:10px; left:10px; font-size:13px; padding:7px 11px; background:rgba(0,0,0,.55); }
+  .preview canvas { width:100%; height:100%; display:block; }
+  .resultado video { display:block; width:100%; max-width:320px; margin:0 auto; aspect-ratio:9/16; border-radius:14px; background:#000; }
   .panel { display:grid; gap:16px; }
   .box { background:#fff; border-radius:14px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   .box h2 { margin:0 0 10px; font-size:15px; }
@@ -59,10 +58,10 @@
   <p>escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis</p>
 </header>
 <main>
-  <div class="preview"><canvas id="view" width="1080" height="1920"></canvas><video id="result" playsinline muted loop controls hidden></video><button class="fechar" id="fechar" hidden>✕ editar</button></div>
+  <div class="preview"><canvas id="view" width="1080" height="1920"></canvas></div>
   <div class="panel">
     <div class="box">
-      <h2>1. suas 12 fotos ou vídeos</h2>
+      <h2>1. escolha as fotos ou vídeos</h2>
       <div class="btns" style="margin-bottom:10px">
         <button class="sec" id="pickAll">escolher as 12 de uma vez</button>
       </div>
@@ -71,7 +70,7 @@
       <input type="file" id="fileOne" accept="image/*,video/*" hidden>
     </div>
     <div class="box">
-      <h2>2. textos</h2>
+      <h2>2. edições</h2>
       <div class="opts">
         <label class="row" style="grid-column:1/-1">título
           <input type="text" id="title" value="meu 2026:" maxlength="28">
@@ -124,12 +123,20 @@
       </div>
     </div>
     <div class="box">
-      <h2>3. vídeo</h2>
+      <h2>3. gerar vídeo</h2>
       <div class="btns">
         <button id="export">gerar vídeo</button>
       </div>
       <div class="bar" id="bar"><i></i></div>
       <div class="msg" id="msg"></div>
+    </div>
+    <div class="box resultado" id="resultadoBox" hidden>
+      <h2>4. resultado</h2>
+      <video id="result" playsinline muted loop controls></video>
+    </div>
+    <div class="box" id="baixarBox" hidden>
+      <h2>5. baixar o vídeo</h2>
+      <div class="btns"><button id="baixar">baixar vídeo</button></div>
       <div class="som">🎵 <b>som sugerido:</b> The Time of Our Lives – Miley Cyrus</div>
     </div>
   </div>
@@ -178,7 +185,9 @@ function labelFor(i){
 }
 
 // foto de exemplo quando o slot está vazio
+const phCache = [];
 function placeholder(i){
+  if (phCache[i]) return phCache[i];
   const c = document.createElement('canvas'); c.width = 600; c.height = 800;
   const g = c.getContext('2d');
   const hue = (i * 30 + 190) % 360;
@@ -187,7 +196,7 @@ function placeholder(i){
   g.fillStyle = gr; g.fillRect(0,0,600,800);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 120px Caveat'; g.textAlign = 'center';
   g.fillText(String(i+1), 300, 440);
-  return c;
+  return (phCache[i] = c);
 }
 
 // ---------- cartões (textura polaroid) ----------
@@ -202,7 +211,7 @@ function drawCard(i, src){
   const e = g.createLinearGradient(0,0,0,CH); e.addColorStop(0,'rgba(0,0,0,0)'); e.addColorStop(1,'rgba(0,0,0,.05)');
   g.fillStyle = e; g.fillRect(0,0,CW,CH);
   const img = src || state.photos[i] || placeholder(i);
-  const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height, s = Math.max(PW/iw, PH/ih);
+  const iw = img.videoWidth || img.naturalWidth || img.width, ih = img.videoHeight || img.naturalHeight || img.height, s = Math.max(PW/iw, PH/ih);
   const sw = PW/s, sh = PH/s;
   g.drawImage(img, (iw-sw)/2, (ih-sh)/2, sw, sh, PX, PY, PW, PH);
   g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2; g.strokeRect(PX, PY, PW, PH);
@@ -215,7 +224,7 @@ function drawCard(i, src){
 function blurred(img){
   const small = document.createElement('canvas'); small.width = 27; small.height = 48;
   const s = small.getContext('2d');
-  const iw = img.width, ih = img.height, k = Math.max(27/iw, 48/ih);
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(27/iw, 48/ih);
   s.drawImage(img, (27 - iw*k)/2, (48 - ih*k)/2, iw*k, ih*k);
   const mid = document.createElement('canvas'); mid.width = 108; mid.height = 192;
   const m = mid.getContext('2d'); m.imageSmoothingQuality = 'high'; m.drawImage(small, 0, 0, 108, 192);
@@ -569,13 +578,15 @@ async function exportVideo(){
   const url = URL.createObjectURL(blob);
   const name = `recap-2026.${ext}`;
   const file = new File([blob], name, { type: blob.type });
-  if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)){
-    msg.innerHTML = `pronto! o vídeo está tocando acima. <a href="#" id="share">toque aqui pra salvar no celular</a>`;
-    document.getElementById('share').onclick = e => { e.preventDefault(); navigator.share({ files: [file] }).catch(()=>{}); };
-  } else {
-    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    msg.innerHTML = `pronto! o vídeo está tocando acima e já foi baixado. se não baixou, <a href="${url}" download="${name}">clique aqui</a>.`;
-  }
+  // etapa 5: no celular abre "salvar vídeo"; no computador baixa o arquivo
+  document.getElementById('baixar').onclick = () => {
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)){
+      navigator.share({ files: [file] }).catch(() => {});
+    } else {
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    }
+  };
+  msg.textContent = 'pronto! veja o resultado abaixo.';
   btn.disabled = false; still(); showResult(url);
   return blob;
 }
@@ -639,24 +650,31 @@ async function loadMedia(file){
   await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = bad; v.load(); });
   // capa: um quadro do começo do vídeo
   await new Promise(r => { v.onseeked = r; v.currentTime = Math.min(0.1, v.duration / 2); setTimeout(r, 1500); });
-  const k = Math.min(1, 1400 / Math.max(v.videoWidth, v.videoHeight));
-  const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  c.__url = c.toDataURL('image/jpeg', 0.7); c.__video = true;
-  return { img: c, video: v };
+  const img = await shrink(v, v.videoWidth, v.videoHeight); img.__video = true;
+  return { img, video: v };
 }
 function setMedia(i, m){
   if (state.videos[i]) { state.videos[i].pause(); state.videos[i].removeAttribute('src'); }
   state.photos[i] = m.img; state.videos[i] = m.video;
 }
+// guarda cada foto como uma imagem pequena (JPEG de até 1000 px), e não como canvas:
+// o Safari do iPhone tem pouca memória pra canvas e apaga alguns sem avisar quando passa do limite
+async function shrink(src, w, h){
+  const k = Math.min(1, 1000 / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  c.width = c.height = 0;                          // libera a memória do canvas na hora
+  const url = URL.createObjectURL(blob);
+  const img = new Image(); img.src = url; await img.decode();
+  img.__url = url; return img;
+}
 async function loadImage(file){
   const url = URL.createObjectURL(file);
-  const img = new Image(); img.src = url; await img.decode();
-  // limita o tamanho pra economizar memória no celular
-  const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  c.__url = url; return c;
+  const big = new Image(); big.src = url; await big.decode();
+  const img = await shrink(big, big.naturalWidth, big.naturalHeight);
+  big.src = ''; URL.revokeObjectURL(url);
+  return img;
 }
 let refreshTimer;
 function refresh(){ clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { rebuild(); if (!playing) still(); }, 60); }
@@ -679,10 +697,15 @@ document.getElementById('finale').onchange = e => { state.finale = e.target.valu
 document.getElementById('finaleText').oninput = e => { state.finaleText = e.target.value; };
 document.getElementById('bg').onchange = e => { state.bg = e.target.value; if (!playing) still(); };
 // o vídeo pronto aparece no lugar da prévia; qualquer mudança volta pro modo de edição
-const result = document.getElementById('result'), fechar = document.getElementById('fechar');
-function showResult(url){ result.src = url; result.hidden = false; fechar.hidden = false; result.play().catch(() => {}); }
-function hideResult(){ if (result.hidden) return; result.pause(); result.hidden = true; fechar.hidden = true; still(); }
-fechar.onclick = hideResult;
+const result = document.getElementById('result'), resultBox = document.getElementById('resultadoBox'), baixarBox = document.getElementById('baixarBox');
+function showResult(url){
+  result.src = url; resultBox.hidden = false; baixarBox.hidden = false; result.play().catch(() => {});
+  resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function hideResult(e){
+  if (resultBox.hidden || (e && (resultBox.contains(e.target) || baixarBox.contains(e.target)))) return;
+  result.pause(); resultBox.hidden = true; baixarBox.hidden = true; msg.textContent = '';
+}
 document.querySelector('.panel').addEventListener('input', hideResult);
 document.querySelector('.panel').addEventListener('change', hideResult);
 document.getElementById('export').onclick = exportVideo;
