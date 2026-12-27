@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>recap do ano: 12 fotos em vídeo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f4f1ea; --ink:#1d1b18; --muted:#7a746a; --acc:#1d1b18; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:22px 20px 6px; text-align:center; }
+  header h1 { font-family:Caveat, cursive; font-size:44px; margin:0; font-weight:700; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:15px; }
+  main { max-width:980px; margin:0 auto; padding:14px 16px 40px; display:grid; gap:22px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:860px){ main { grid-template-columns:360px 1fr; align-items:start; } }
+  .preview { position:relative; width:100%; max-width:360px; margin:0 auto; aspect-ratio:9/16; border-radius:18px; overflow:hidden; background:#cfd8df; box-shadow:0 10px 30px rgba(0,0,0,.15); }
+  .preview canvas { width:100%; height:100%; display:block; }
+  .panel { display:grid; gap:16px; }
+  .box { background:#fff; border-radius:14px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .box h2 { margin:0 0 10px; font-size:15px; }
+  label.row { display:grid; gap:6px; font-size:13px; color:var(--muted); }
+  input[type=text], select { font:inherit; font-size:16px; padding:10px 12px; border:1px solid #ddd6ca; border-radius:10px; width:100%; background:#fff; color:var(--ink); }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  @media (min-width:520px){ .grid { grid-template-columns:repeat(6,1fr); } }
+  .slot { display:grid; gap:4px; }
+  .thumb { aspect-ratio:3/4; border-radius:8px; background:#eee9df center/cover no-repeat; border:1px dashed #cfc6b6; display:grid; place-items:center; font-size:12px; color:var(--muted); cursor:pointer; position:relative; }
+  .thumb.on { border:none; }
+  .slot input { font-size:13px; padding:6px 7px; border-radius:7px; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; }
+  button { font:inherit; font-weight:600; font-size:16px; padding:12px 18px; border-radius:12px; border:none; cursor:pointer; background:var(--acc); color:#fff; }
+  button.sec { background:#e9e3d7; color:var(--ink); }
+  button:disabled { opacity:.5; cursor:default; }
+  .bar { height:8px; background:#e9e3d7; border-radius:8px; overflow:hidden; display:none; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); }
+  .msg { font-size:14px; color:var(--muted); min-height:20px; }
+  .msg a { color:var(--ink); font-weight:600; }
+  .som { margin-top:10px; font-size:14px; line-height:1.45; background:#f4f1ea; border-radius:10px; padding:10px 12px; }
+  .opts { display:grid; gap:12px; grid-template-columns:1fr 1fr; }
+  @media (max-width:520px){ .opts { grid-template-columns:1fr; } .opts > * { grid-column:auto !important; } }
+  /* nada pode passar da largura da tela no celular */
+  .panel, .box, label.row, .opts > *, .slot { min-width:0; }
+  select, input[type=text] { min-width:0; max-width:100%; text-overflow:ellipsis; }
+  html, body { overflow-x:hidden; }
+  .exemplo { max-width:420px; margin:0 auto 30px; padding:0 16px; text-align:center; }
+  .exemplo h2 { font-family:Caveat, cursive; font-size:34px; margin:0 0 10px; }
+  .exemplo .instagram-media { margin:0 auto !important; min-width:0 !important; width:100% !important; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:0 0 30px; }
+  footer a { color:var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <h1>recap do ano</h1>
+  <p>escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis</p>
+</header>
+<main>
+  <div class="preview"><canvas id="view" width="1080" height="1920"></canvas></div>
+  <div class="panel">
+    <div class="box">
+      <h2>1. suas 12 fotos ou vídeos</h2>
+      <div class="btns" style="margin-bottom:10px">
+        <button class="sec" id="pickAll">escolher as 12 de uma vez</button>
+      </div>
+      <div class="grid" id="grid"></div>
+      <input type="file" id="fileAll" accept="image/*,video/*" multiple hidden>
+      <input type="file" id="fileOne" accept="image/*,video/*" hidden>
+    </div>
+    <div class="box">
+      <h2>2. textos</h2>
+      <div class="opts">
+        <label class="row" style="grid-column:1/-1">título
+          <input type="text" id="title" value="meu 2026:" maxlength="28">
+        </label>
+        <label class="row">legenda das fotos
+          <select id="labels">
+            <option value="pt">meses (jan, fev…)</option>
+            <option value="en">months (jan, feb…)</option>
+            <option value="num">números (01, 02…)</option>
+            <option value="free">escrever eu mesmo</option>
+          </select>
+        </label>
+        <label class="row" style="grid-column:1/-1">figurinhas nas laterais
+          <select id="stickers">
+            <option value="off">sem figurinhas</option>
+            <option value="auto">discretas, uma dupla por mês</option>
+            <option value="custom">escolher eu mesmo (emoji em cada foto)</option>
+          </select>
+        </label>
+        <label class="row" style="grid-column:1/-1">depois de aparecer, cada foto…
+          <select id="after">
+            <option value="back">vai pro fundo, diminuindo pros lados</option>
+            <option value="stack">volta pra fileira de baixo</option>
+          </select>
+        </label>
+        <label class="row">final do vídeo
+          <select id="finale">
+            <option value="on">álbum novo carregando</option>
+            <option value="off">sem final</option>
+          </select>
+        </label>
+        <label class="row">texto do álbum novo
+          <input type="text" id="finaleText" value="2027" maxlength="16">
+        </label>
+        <label class="row">tempo de cada foto
+          <select id="slot">
+            <option value="1">1 segundo (vídeo de 14 s)</option>
+            <option value="1.5">1,5 segundo (vídeo de 20 s)</option>
+            <option value="2">2 segundos (vídeo de 26 s)</option>
+          </select>
+        </label>
+        <label class="row">fundo
+          <select id="bg">
+            <option value="photo">a própria foto, desfocada</option>
+            <option value="sky">céu azul</option>
+            <option value="night">noite</option>
+            <option value="cream">creme</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="box">
+      <h2>3. vídeo</h2>
+      <div class="btns">
+        <button class="sec" id="play">▶ ver prévia</button>
+        <button id="export">baixar vídeo</button>
+      </div>
+      <div class="bar" id="bar"><i></i></div>
+      <div class="msg" id="msg"></div>
+      <div class="som">🎵 <b>som sugerido:</b> The Time of Our Lives – Miley Cyrus</div>
+    </div>
+  </div>
+</main>
+<section class="exemplo" id="exemplo" hidden>
+  <h2>veja como fica</h2>
+  <div id="exemploEmbed"></div>
+</section>
+<footer>template criado por <a href="https://www.instagram.com/rodrigograum/" target="_blank" rel="noopener">@rodrigograum</a> · as fotos não saem do seu celular</footer>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "mp4-muxer": "https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- configuração ----------
+// link da publicação de exemplo no Instagram (ex.: https://www.instagram.com/reel/XXXX/).
+// Vazio = a seção "veja como fica" não aparece.
+const EXEMPLO = '';
+const W = 1080, H = 1920, FPS = 30, N = 12;
+const INTRO = 0.7;
+const OUTRO = () => state.finale ? 2.8 : 1.3;   // o final do álbum novo precisa de mais tempo
+let SLOT = 1.0;                                 // segundos de cada foto (a pessoa escolhe)
+const dur = () => INTRO + N * SLOT + OUTRO();
+const hasNext = k => k < N - 1 || state.finale; // a foto tem alguém depois dela?
+const COPIES = 4;                               // a fileira repete as fotos pra ficar cheia
+const MONTHS = {
+  pt: ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],
+  en: ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],
+};
+const state = { photos: Array(N).fill(null), labels: Array(N).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', custom: Array(N).fill(''), videos: Array(N).fill(null) };
+
+// ---------- utilidades ----------
+const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOut = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const easeOutBack = t => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3*Math.pow(t-1,3) + c1*Math.pow(t-1,2); };
+const easeIn = t => t*t*t;
+function rng(i){ const x = Math.sin(i*127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function labelFor(i){
+  if (state.labelMode === 'num') return String(i+1).padStart(2,'0');
+  if (state.labelMode === 'free') return state.labels[i] || '';
+  return MONTHS[state.labelMode][i];
+}
+
+// foto de exemplo quando o slot está vazio
+function placeholder(i){
+  const c = document.createElement('canvas'); c.width = 600; c.height = 800;
+  const g = c.getContext('2d');
+  const hue = (i * 30 + 190) % 360;
+  const gr = g.createLinearGradient(0,0,600,800);
+  gr.addColorStop(0, `hsl(${hue} 45% 78%)`); gr.addColorStop(1, `hsl(${(hue+40)%360} 40% 60%)`);
+  g.fillStyle = gr; g.fillRect(0,0,600,800);
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 120px Caveat'; g.textAlign = 'center';
+  g.fillText(String(i+1), 300, 440);
+  return c;
+}
+
+// ---------- cartões (textura polaroid) ----------
+const CW = 640, CH = 860;                       // pixels da textura
+const PX = 34, PY = 34, PW = CW - 68, PH = 650; // área da foto
+const cardCanvas = [];
+function drawCard(i, src){
+  const c = cardCanvas[i] || (cardCanvas[i] = document.createElement('canvas')); c.width = CW; c.height = CH;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f7f5f0'; g.fillRect(0,0,CW,CH);
+  // leve sombreado na borda do papel
+  const e = g.createLinearGradient(0,0,0,CH); e.addColorStop(0,'rgba(0,0,0,0)'); e.addColorStop(1,'rgba(0,0,0,.05)');
+  g.fillStyle = e; g.fillRect(0,0,CW,CH);
+  const img = src || state.photos[i] || placeholder(i);
+  const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height, s = Math.max(PW/iw, PH/ih);
+  const sw = PW/s, sh = PH/s;
+  g.drawImage(img, (iw-sw)/2, (ih-sh)/2, sw, sh, PX, PY, PW, PH);
+  g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2; g.strokeRect(PX, PY, PW, PH);
+  g.fillStyle = '#2a2724'; g.font = '700 74px Caveat'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(labelFor(i), CW/2, PY + PH + (CH - PY - PH)/2 + 4);
+  return c;
+}
+
+// fundo desfocado barato (funciona em qualquer navegador): reduz e amplia
+function blurred(img){
+  const small = document.createElement('canvas'); small.width = 27; small.height = 48;
+  const s = small.getContext('2d');
+  const iw = img.width, ih = img.height, k = Math.max(27/iw, 48/ih);
+  s.drawImage(img, (27 - iw*k)/2, (48 - ih*k)/2, iw*k, ih*k);
+  const mid = document.createElement('canvas'); mid.width = 108; mid.height = 192;
+  const m = mid.getContext('2d'); m.imageSmoothingQuality = 'high'; m.drawImage(small, 0, 0, 108, 192);
+  return mid;
+}
+
+// ---------- cena 3D ----------
+const gl = document.createElement('canvas'); gl.width = W; gl.height = H;
+const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, W/H, 0.1, 100);
+camera.position.set(0, 0.35, 10); camera.lookAt(0, -0.2, 0);
+
+const geo = new THREE.PlaneGeometry(1, CH/CW);
+const textures = [], bgs = [], cardLive = [];
+const cards = [];
+for (let j = 0; j < N * COPIES; j++){
+  const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const m = new THREE.Mesh(geo, mat);
+  m.userData.photo = j % N;
+  scene.add(m); cards.push(m);
+}
+// álbum novo do final: cartão vazio com o ano e o símbolo de carregando
+const nextCanvas = document.createElement('canvas'); nextCanvas.width = CW; nextCanvas.height = CH;
+const nextTex = new THREE.CanvasTexture(nextCanvas); nextTex.colorSpace = THREE.SRGBColorSpace; nextTex.anisotropy = 8;
+const nextCard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: nextTex, side: THREE.DoubleSide }));
+nextCard.visible = false; scene.add(nextCard);
+function rebuild(){
+  for (let i = 0; i < N; i++){
+    if (textures[i]) textures[i].dispose();
+    cardLive[i] = false;
+    const t = new THREE.CanvasTexture(drawCard(i));
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    textures[i] = t;
+    bgs[i] = blurred(state.photos[i] || placeholder(i));
+  }
+  for (const m of cards) m.material.map = textures[m.userData.photo], m.material.needsUpdate = true;
+}
+
+// ---------- linha do tempo ----------
+const SP = 0.12;                                   // espaço entre cartões na fileira
+const MID = N * 2;                                    // a 2ª cópia fica no centro
+const S = k => INTRO + k * SLOT;                 // início do momento de cada foto
+const endT = () => INTRO + N * SLOT;
+const upOf = (k, t) => easeOutBack(clamp((t - (S(k) - 0.12)) / 0.34));
+function liftOf(k, t){
+  // sobe um pouco antes do seu momento, desce enquanto a próxima sobe
+  const up = easeOutBack(clamp((t - (S(k) - 0.12)) / 0.34));
+  const down = hasNext(k)
+    ? easeIn(clamp((t - (S(k + 1) - 0.24)) / 0.3))
+    : easeInOut(clamp((t - (endT() + 0.35)) / 0.6));
+  return up * (1 - down);
+}
+function timeline(t){
+  // a fileira anda uma foto por vez, na troca entre elas
+  let scroll = MID - 1.4 + 1.4 * easeInOut(clamp(t / (INTRO - 0.05)));
+  for (let k = 1; k < N; k++) scroll += easeInOut(clamp((t - (S(k) - 0.26)) / 0.34));
+  const u = (t - INTRO) / SLOT;
+  const k = clamp(Math.floor(u + 0.12), 0, N - 1);  // foto atual (régua e fundo)
+  const f = clamp(u + 0.12 - k, 0, 1);
+  return { u, k, f, scroll };
+}
+
+function stackPose(j, scroll){
+  const x = (j - scroll) * SP;
+  const side = Math.tanh(x / 0.06);               // perto do centro já vira de lado
+  return {
+    x: x * 0.95 + side * 0.2,
+    y: -1.6 + 0.05 * x * x,
+    z: -0.22 * x * x,
+    ry: -side * 1.32,
+    rx: -0.1,
+    rz: 0,
+    s: 1.55,
+  };
+}
+const HERO = { x: 0, y: 0.5, z: 1.7, ry: 0, rx: 0, rz: 0, s: 1.55 };
+
+// depois do seu momento, a foto vai pro fundo: menor, pra um dos lados, atrás da principal
+function backPose(k, age){
+  const a = age, side = k % 2 ? 1 : -1;
+  return { x: side * (0.72 + 0.3 * a), y: 0.8 + 0.08 * a, z: 0.6 - 0.8 * a,
+           ry: -side * (0.18 + 0.05 * a), rx: 0, rz: side * (0.07 + 0.025 * a) + (rng(k) - 0.5) * 0.06,
+           s: Math.max(0.45, 1.02 - 0.1 * a) };
+}
+function poseScene(t){
+  const tl = timeline(t);
+  const toBack = state.after === 'back';
+  // no modo "fundo" a fileira não anda: as fotos que saem deixam o lugar e as outras fecham o espaço
+  const Bs = [];
+  for (let k = 0; k < N; k++) Bs[k] = toBack && hasNext(k) ? easeInOut(clamp((t - (S(k + 1) - 0.22)) / 0.5)) : 0;
+  const scroll = toBack ? MID - 1.4 + 1.4 * easeInOut(clamp(t / (INTRO - 0.05))) : tl.scroll;
+  let gone = 0;
+  for (let j = 0; j < cards.length; j++){
+    const m = cards[j];
+    let p = stackPose(j - gone, scroll);
+    if (j - MID >= 0 && j - MID < N) gone += Bs[j - MID];
+    const k = j - MID, inRange = k >= 0 && k < N;
+    let L = inRange ? (toBack ? upOf(k, t) : liftOf(k, t)) : 0;
+    let B = 0, age = 0;
+    if (toBack && inRange && hasNext(k)){
+      const t0 = S(k + 1) - 0.22;
+      B = easeInOut(clamp((t - t0) / 0.5));
+      age = Math.max(0, (t - t0) / SLOT);
+    }
+    if (toBack && inRange && !hasNext(k)) L = upOf(k, t) * (1 - easeInOut(clamp((t - (endT() + 0.35)) / 0.6)));
+    if (L > 0){
+      const Lc = clamp(L);
+      const wob = Math.sin((t - INTRO) * 3.1 + j) * 0.035 * Lc * (1 - B);
+      const tilt = (rng(j) - 0.5) * 0.12;
+      p = {
+        x: lerp(p.x, HERO.x, Lc), y: lerp(p.y, HERO.y, L) + Math.sin(t*2.2)*0.03*Lc,
+        z: lerp(p.z, HERO.z, Lc) + (k === tl.k ? 0.05 : 0), ry: lerp(p.ry, HERO.ry, Lc) + wob,
+        rx: lerp(p.rx, 0, Lc), rz: lerp(0, tilt, Lc) + wob*0.4, s: lerp(p.s, HERO.s, Lc),
+      };
+      if (B > 0){
+        const q = backPose(k, age);
+        for (const key in q) p[key] = lerp(p[key], q[key], B);
+      }
+    }
+    m.visible = !(B > 0 && age > 5.5);            // já saiu da tela
+    m.position.set(p.x, p.y, p.z);
+    m.rotation.set(p.rx, p.ry, p.rz);
+    m.scale.setScalar(p.s);
+    // luz falsa: cartões virados de lado ficam mais escuros; os do fundo escurecem com o tempo
+    const shade = 0.62 + 0.38 * Math.pow(Math.cos(p.ry), 1.5);
+    m.material.color.setScalar(lerp(shade, 1, clamp(L)) * (1 - 0.1 * Math.min(age, 4) * B));
+    m.renderOrder = L > 0 ? (B > 0 ? 9 - age : 10 + (k === tl.k ? 1 : 0)) : 0;
+  }
+  return tl;
+}
+
+// ---------- vídeos dentro da moldura ----------
+// o vídeo começa quando o cartão dele começa a subir e repete se for curto
+const vtime = (k, t, v) => Math.max(0, t - (S(k) - 0.12)) % Math.max(0.1, v.duration - 0.05);
+function activeK(k, t){
+  // no modo "fundo" o vídeo continua tocando enquanto o cartão está visível lá atrás
+  if (state.after === 'back' && hasNext(k)) return upOf(k, t) > 0.001 && (t - (S(k + 1) - 0.22)) / SLOT < 4.6;
+  return liftOf(k, t) > 0.001;
+}
+async function syncVideos(t, exact){
+  const waits = [];
+  state.videos.forEach((v, k) => {
+    if (!v) return;
+    if (!activeK(k, t)){ if (!v.paused) v.pause(); return; }
+    const want = vtime(k, t, v);
+    if (exact){
+      if (!v.paused) v.pause();
+      if (Math.abs(v.currentTime - want) > 0.001){
+        waits.push(new Promise(r => { const done = () => { v.removeEventListener('seeked', done); r(); }; v.addEventListener('seeked', done); setTimeout(done, 1500); }));
+        v.currentTime = want;
+      }
+    } else {
+      if (v.paused){ v.currentTime = want; v.play().catch(() => {}); }
+      else if (Math.abs(v.currentTime - want) > 0.35) v.currentTime = want;
+    }
+  });
+  await Promise.all(waits);
+}
+function paintVideos(t){
+  state.videos.forEach((v, k) => {
+    if (!v) return;
+    if (activeK(k, t) && v.readyState >= 2){ drawCard(k, v); textures[k].needsUpdate = true; cardLive[k] = true; }
+    else if (cardLive[k]){ drawCard(k); textures[k].needsUpdate = true; cardLive[k] = false; }
+  });
+}
+
+// ---------- quadro final (fundo + 3D + textos) ----------
+function drawBg(g, tl){
+  if (state.bg === 'photo'){
+    const prev = Math.max(0, tl.k - 1), mix = tl.k === 0 ? 1 : clamp(tl.f / 0.35);
+    g.imageSmoothingQuality = 'high';
+    g.globalAlpha = 1; g.drawImage(bgs[prev], -40, -60, W+80, H+120);
+    g.globalAlpha = mix; g.drawImage(bgs[tl.k], -40, -60, W+80, H+120);
+    g.globalAlpha = 1;
+    g.fillStyle = 'rgba(20,18,16,.28)'; g.fillRect(0,0,W,H);
+  } else {
+    const pal = { sky: ['#6f9fd1','#c9dcec','#8fa6b6'], night: ['#0d1430','#27315c','#0b0f22'], cream: ['#efe7d9','#f7f2ea','#e2d6c3'] }[state.bg];
+    const gr = g.createLinearGradient(0,0,0,H);
+    gr.addColorStop(0, pal[0]); gr.addColorStop(0.55, pal[1]); gr.addColorStop(1, pal[2]);
+    g.fillStyle = gr; g.fillRect(0,0,W,H);
+  }
+}
+// ---------- figurinhas ----------
+const STICKERS = [['✨','🤍'],['☀️','✨'],['🌸','🤍'],['🌿','☁️'],['🌼','✨'],['☀️','🤍'],
+                  ['🌊','☁️'],['🌻','✨'],['🍂','🤍'],['🍁','☁️'],['🌙','✨'],['❄️','🤍']];
+const seg = 'Segmenter' in Intl ? new Intl.Segmenter('pt', { granularity: 'grapheme' }) : null;
+const graphemes = s => (seg ? [...seg.segment(s)].map(x => x.segment) : Array.from(s)).filter(x => x.trim());
+function stickersFor(i){
+  if (state.stickers === 'auto') return STICKERS[i];
+  if (state.stickers === 'custom') return graphemes(state.custom[i]).slice(0, 2);
+  return [];
+}
+const stickerCache = new Map();
+function stickerImg(e){
+  // emoji com contorno branco e sombra, como figurinha recortada
+  if (stickerCache.has(e)) return stickerCache.get(e);
+  const S0 = 200, pad = 30, c = document.createElement('canvas'); c.width = c.height = S0 + pad*2;
+  const g = c.getContext('2d');
+  const em = document.createElement('canvas'); em.width = em.height = S0 + pad*2;
+  const eg = em.getContext('2d');
+  eg.font = `${S0*0.8}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  eg.textAlign = 'center'; eg.textBaseline = 'middle'; eg.fillText(e, em.width/2, em.height/2 + S0*0.05);
+  const sil = document.createElement('canvas'); sil.width = sil.height = em.width;
+  const sg = sil.getContext('2d'); sg.drawImage(em, 0, 0);
+  sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#fff'; sg.fillRect(0, 0, sil.width, sil.height);
+  g.shadowColor = 'rgba(0,0,0,.16)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
+  for (let a = 0; a < 24; a++){ const r = 9; g.drawImage(sil, Math.cos(a/24*Math.PI*2)*r, Math.sin(a/24*Math.PI*2)*r); }
+  g.shadowColor = 'transparent';
+  g.drawImage(em, 0, 0);
+  stickerCache.set(e, c); return c;
+}
+// onde cada figurinha aparece (alterna os lados pra não ficar repetitivo)
+const SPOTS = [[[255, 545, -0.14], [840, 1020, 0.1]], [[830, 530, 0.12], [250, 1035, -0.1]]];
+function drawStickers(g, t){
+  if (state.stickers === 'off') return;
+  for (let k = 0; k < N; k++){
+    const list = stickersFor(k); if (!list.length) continue;
+    const down = hasNext(k) ? easeIn(clamp((t - (S(k + 1) - 0.28)) / 0.22)) : easeInOut(clamp((t - (endT() + 0.3)) / 0.45));
+    list.forEach((e, n) => {
+      const pop = 1 - Math.pow(1 - clamp((t - (S(k) + 0.1 + n * 0.12)) / 0.35), 3);
+      const sc = pop * (1 - down);
+      if (sc <= 0.01) return;
+      const [x, y, rot] = SPOTS[k % 2][n];
+      const img = stickerImg(e), size = 185 * sc;
+      const wob = Math.sin((t - S(k)) * 2.2 + n * 2) * 0.04;
+      const bob = Math.sin((t - S(k)) * 2 + n) * 5;
+      g.save(); g.translate(x, y + bob); g.rotate(rot + wob);
+      g.drawImage(img, -size/2, -size/2, size, size);
+      g.restore();
+    });
+  }
+}
+function drawOverlay(g, t, tl){
+  const dark = state.bg === 'cream' || state.bg === 'sky';
+  const ink = dark ? '#1d1b18' : '#ffffff';
+  const appear = clamp(t / 0.5);
+  g.globalAlpha = appear;
+  // título manuscrito
+  g.fillStyle = ink; g.font = '700 96px Caveat'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  if (!dark){ g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 18; }
+  g.fillText(state.title, 84, 205);
+  g.shadowBlur = 0;
+  // régua dos meses à direita
+  const x = W - 52, y0 = 150, gap = 26;
+  const cur = tl.k;
+  for (let i = 0; i < N; i++){
+    const on = i === cur;
+    g.fillStyle = ink; g.globalAlpha = appear * (on ? 1 : 0.55);
+    const w = on ? 44 : (i % 3 === 0 ? 24 : 15);
+    g.fillRect(x - w, y0 + i*gap, w, on ? 6 : 3);
+  }
+  g.globalAlpha = appear;
+  g.font = '600 30px Inter'; g.textAlign = 'right';
+  g.fillText(String(cur + 1).padStart(2,'0'), x - 56, y0 + cur*gap + 11);
+  g.globalAlpha = 1;
+}
+function paintNext(t){
+  const g = nextCanvas.getContext('2d');
+  g.fillStyle = '#f7f5f0'; g.fillRect(0, 0, CW, CH);
+  const gr = g.createLinearGradient(0, PY, 0, PY + PH); gr.addColorStop(0, '#e9e6df'); gr.addColorStop(1, '#dcd7cd');
+  g.fillStyle = gr; g.fillRect(PX, PY, PW, PH);
+  g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2; g.strokeRect(PX, PY, PW, PH);
+  // ano escrito à mão no meio da foto vazia
+  g.fillStyle = '#3a3631'; g.font = '700 150px Caveat'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(state.finaleText, CW / 2, PY + PH * 0.4);
+  // símbolo de carregando: 12 tracinhos girando
+  const cx = CW / 2, cy = PY + PH * 0.72, step = Math.floor(t * 12) % 12;
+  g.lineCap = 'round'; g.lineWidth = 9;
+  for (let i = 0; i < 12; i++){
+    const a = i / 12 * Math.PI * 2 - Math.PI / 2, fade = ((i - step + 12) % 12) / 12;
+    g.strokeStyle = `rgba(58,54,49,${0.15 + 0.75 * fade})`;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * 22, cy + Math.sin(a) * 22); g.lineTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44); g.stroke();
+  }
+  g.fillStyle = '#7a746a'; g.font = '500 58px Caveat'; g.fillText(state.labelMode === 'en' ? 'loading…' : 'carregando…', CW / 2, PY + PH + (CH - PY - PH) / 2 + 4);
+  nextTex.needsUpdate = true;
+}
+function poseNext(t){
+  const L = state.finale ? upOf(N, t) : 0;
+  nextCard.visible = L > 0.001;
+  if (!nextCard.visible) return;
+  paintNext(t);
+  const Lc = clamp(L), from = { x: 0, y: -2.6, z: 0.4, s: 1.3 };
+  nextCard.position.set(0, lerp(from.y, HERO.y, L) + Math.sin(t * 2.2) * 0.03 * Lc, lerp(from.z, HERO.z + 0.1, Lc));
+  nextCard.rotation.set(0, Math.sin(t * 3.1) * 0.03 * Lc, 0.03 * Lc);
+  nextCard.scale.setScalar(lerp(from.s, HERO.s, Lc));
+  nextCard.renderOrder = 12;
+}
+function renderAt(g, t){
+  paintVideos(t);
+  poseNext(t);
+  const tl = poseScene(t);
+  camera.position.set(Math.sin(t * 0.55) * 0.22, 0.35 + Math.sin(t * 0.8) * 0.06, 10 - 0.25 * Math.sin(t * 0.35));
+  camera.lookAt(0, -0.2, 0);
+  drawBg(g, tl);
+  renderer.render(scene, camera);
+  g.drawImage(gl, 0, 0);
+  drawStickers(g, t);
+  drawOverlay(g, t, tl);
+}
+
+// ---------- prévia ----------
+const view = document.getElementById('view');
+const vg = view.getContext('2d');
+let playing = false, t0 = 0;
+function loop(now){
+  if (!playing) return;
+  const t = ((now - t0) / 1000) % dur();
+  syncVideos(t, false);
+  renderAt(vg, t);
+  requestAnimationFrame(loop);
+}
+function play(){ playing = true; t0 = performance.now(); requestAnimationFrame(loop); }
+function still(){ state.videos.forEach(v => v && v.pause()); renderAt(vg, INTRO + SLOT * 0.55); }
+
+// ---------- exportar ----------
+const msg = document.getElementById('msg'), bar = document.getElementById('bar');
+async function exportVideo(){
+  const btn = document.getElementById('export'); btn.disabled = true; playing = false;
+  bar.style.display = 'block'; msg.textContent = 'gerando o vídeo…';
+  const work = document.createElement('canvas'); work.width = W; work.height = H;
+  const wg = work.getContext('2d');
+  const frames = Math.round(dur() * FPS);
+  let blob;
+  try {
+    if (!('VideoEncoder' in window)) throw new Error('sem VideoEncoder');
+    const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
+    const codec = await pickCodec();
+    const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
+    const enc = new VideoEncoder({ output: (c, meta) => muxer.addVideoChunk(c, meta), error: e => { throw e; } });
+    enc.configure({ codec, width: W, height: H, bitrate: 12_000_000, framerate: FPS });
+    for (let i = 0; i < frames; i++){
+      await syncVideos(i / FPS, true);
+      renderAt(wg, i / FPS);
+      const vf = new VideoFrame(work, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+      enc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
+      if (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 0));
+      if (i % 10 === 0){ bar.firstElementChild.style.width = (100 * i / frames) + '%'; await new Promise(r => setTimeout(r, 0)); }
+    }
+    await enc.flush(); muxer.finalize();
+    blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  } catch (err) {
+    console.warn('WebCodecs indisponível, gravando em tempo real:', err);
+    blob = await recordRealtime(work, wg);
+  }
+  bar.firstElementChild.style.width = '100%';
+  window.__lastVideo = blob;
+  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+  const url = URL.createObjectURL(blob);
+  const name = `recap-2026.${ext}`;
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)){
+    msg.innerHTML = `pronto! <a href="#" id="share">toque aqui pra salvar no celular</a>`;
+    document.getElementById('share').onclick = e => { e.preventDefault(); navigator.share({ files: [file] }).catch(()=>{}); };
+  } else {
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    msg.innerHTML = `pronto! se não baixou, <a href="${url}" download="${name}">clique aqui</a>.`;
+  }
+  btn.disabled = false; still();
+  return blob;
+}
+async function pickCodec(){
+  for (const codec of ['avc1.640033', 'avc1.640032', 'avc1.4d0033', 'avc1.42003e']){
+    const s = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 12_000_000, framerate: FPS });
+    if (s.supported) return codec;
+  }
+  throw new Error('sem H.264');
+}
+function recordRealtime(work, wg){
+  return new Promise(res => {
+    const stream = work.captureStream(FPS);
+    const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(x => MediaRecorder.isTypeSupported(x));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12_000_000 });
+    const parts = []; rec.ondataavailable = e => parts.push(e.data);
+    rec.onstop = () => res(new Blob(parts, { type: type.split(';')[0] }));
+    const start = performance.now(); rec.start();
+    (function tick(now){
+      const t = (now - start) / 1000;
+      if (t >= dur()){ rec.stop(); return; }
+      syncVideos(t, false); renderAt(wg, t); bar.firstElementChild.style.width = (100 * t / dur()) + '%';
+      requestAnimationFrame(tick);
+    })(start);
+  });
+}
+
+// ---------- interface ----------
+const grid = document.getElementById('grid');
+const fileAll = document.getElementById('fileAll'), fileOne = document.getElementById('fileOne');
+let pickIndex = 0;
+function renderGrid(){
+  grid.innerHTML = '';
+  for (let i = 0; i < N; i++){
+    const slot = document.createElement('div'); slot.className = 'slot';
+    const th = document.createElement('div'); th.className = 'thumb' + (state.photos[i] ? ' on' : '');
+    if (state.photos[i]) th.style.backgroundImage = `url(${state.photos[i].__url})`; else th.textContent = '+';
+    if (state.videos[i]) th.innerHTML = '<span style="position:absolute;right:4px;bottom:3px;color:#fff;font-size:13px;text-shadow:0 1px 3px #0008">▶</span>';
+    th.onclick = () => { pickIndex = i; fileOne.click(); };
+    slot.appendChild(th);
+    if (state.stickers === 'custom'){
+      const em = document.createElement('input'); em.type = 'text'; em.maxLength = 12; em.value = state.custom[i];
+      em.placeholder = STICKERS[i].join('');
+      em.oninput = () => { state.custom[i] = em.value; if (!playing) still(); };
+      slot.appendChild(em);
+    }
+    if (state.labelMode === 'free'){
+      const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 14; inp.value = state.labels[i];
+      inp.placeholder = MONTHS.pt[i];
+      inp.oninput = () => { state.labels[i] = inp.value; refresh(); };
+      slot.appendChild(inp);
+    }
+    grid.appendChild(slot);
+  }
+}
+async function loadMedia(file){
+  if (!(file.type || '').startsWith('video')) return { img: await loadImage(file), video: null };
+  const url = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.loop = false; v.src = url;
+  await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = bad; v.load(); });
+  // capa: um quadro do começo do vídeo
+  await new Promise(r => { v.onseeked = r; v.currentTime = Math.min(0.1, v.duration / 2); setTimeout(r, 1500); });
+  const k = Math.min(1, 1400 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  c.__url = c.toDataURL('image/jpeg', 0.7); c.__video = true;
+  return { img: c, video: v };
+}
+function setMedia(i, m){
+  if (state.videos[i]) { state.videos[i].pause(); state.videos[i].removeAttribute('src'); }
+  state.photos[i] = m.img; state.videos[i] = m.video;
+}
+async function loadImage(file){
+  const url = URL.createObjectURL(file);
+  const img = new Image(); img.src = url; await img.decode();
+  // limita o tamanho pra economizar memória no celular
+  const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  c.__url = url; return c;
+}
+let refreshTimer;
+function refresh(){ clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { rebuild(); if (!playing) still(); }, 60); }
+document.getElementById('pickAll').onclick = () => fileAll.click();
+fileAll.onchange = async () => {
+  const files = [...fileAll.files].slice(0, N);
+  for (let i = 0; i < files.length; i++) setMedia(i, await loadMedia(files[i]));
+  fileAll.value = ''; renderGrid(); refresh();
+};
+fileOne.onchange = async () => {
+  if (fileOne.files[0]) setMedia(pickIndex, await loadMedia(fileOne.files[0]));
+  fileOne.value = ''; renderGrid(); refresh();
+};
+document.getElementById('title').oninput = e => { state.title = e.target.value; if (!playing) still(); };
+document.getElementById('labels').onchange = e => { state.labelMode = e.target.value; renderGrid(); refresh(); };
+document.getElementById('stickers').onchange = e => { state.stickers = e.target.value; renderGrid(); if (!playing) still(); };
+document.getElementById('slot').onchange = e => { SLOT = Number(e.target.value); if (!playing) still(); };
+document.getElementById('after').onchange = e => { state.after = e.target.value; if (!playing) still(); };
+document.getElementById('finale').onchange = e => { state.finale = e.target.value === 'on'; if (!playing) still(); };
+document.getElementById('finaleText').oninput = e => { state.finaleText = e.target.value; };
+document.getElementById('bg').onchange = e => { state.bg = e.target.value; if (!playing) still(); };
+document.getElementById('play').onclick = () => { if (playing){ playing = false; still(); } else play(); };
+document.getElementById('export').onclick = exportVideo;
+
+// ---------- exemplo do Instagram ----------
+if (EXEMPLO){
+  document.getElementById('exemplo').hidden = false;
+  document.getElementById('exemploEmbed').innerHTML =
+    `<blockquote class="instagram-media" data-instgrm-permalink="${EXEMPLO}" data-instgrm-version="14"><a href="${EXEMPLO}">ver no Instagram</a></blockquote>`;
+  const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.instagram.com/embed.js'; document.body.appendChild(sc);
+}
+
+// ---------- início ----------
+await document.fonts.load('700 96px Caveat'); await document.fonts.load('600 30px Inter');
+const params = new URLSearchParams(location.search);
+if (params.has('teste')){
+  // modo de teste local: carrega teste/01.jpg … 12.jpg
+  for (let i = 0; i < N; i++){
+    const r = await fetch(`teste/${String(i+1).padStart(2,'0')}.jpg`);
+    const b = await r.blob(); setMedia(i, await loadMedia(b));
+  }
+}
+if (params.get('stickers')) state.stickers = params.get('stickers');
+if (params.get('slot')) SLOT = Number(params.get('slot'));
+if (params.has('video')){ const b = await (await fetch('teste/video.mp4')).blob(); setMedia(5, await loadMedia(new File([b], 'video.mp4', { type: 'video/mp4' }))); }
+renderGrid(); rebuild(); still();
+window.__recap = { renderAt, exportVideo, dur, state, refresh };
+if (params.has('auto')){
+  // teste automático: manda quadros de amostra e o vídeo pro servidor local
+  const up = (name, body) => fetch('up?name=' + name, { method: 'POST', body });
+  const snap = document.createElement('canvas'); snap.width = W; snap.height = H;
+  const sg = snap.getContext('2d');
+  for (const t of (params.get('ts') || '0.3,1.0,1.4,2.5,6.1,'+(dur()-0.6)).split(',').map(Number)){
+    renderAt(sg, t);
+    await up(`q-${t.toFixed(1)}.jpg`, await new Promise(r => snap.toBlob(r, 'image/jpeg', 0.85)));
+  }
+  await up('previa.jpg', await new Promise(r => view.toBlob(r, 'image/jpeg', 0.8)));
+  const info = { videoEncoder: 'VideoEncoder' in window, ua: navigator.userAgent };
+  await up('info.json', JSON.stringify(info));
+  if (params.has('novideo')){ await up('fim.txt', 'ok'); }
+  else {
+  const blob = await exportVideo();
+  await up('recap-teste.' + (blob.type.includes('mp4') ? 'mp4' : 'webm'), blob);
+  await up('fim.txt', 'ok');
+  }
+}
+</script>
+</body>
+</html>
