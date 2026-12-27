@@ -33,6 +33,9 @@
   .btns { display:flex; gap:10px; flex-wrap:wrap; }
   button { font:inherit; font-weight:600; font-size:16px; padding:12px 18px; border-radius:12px; border:none; cursor:pointer; background:var(--acc); color:#fff; }
   button.sec { background:#e9e3d7; color:var(--ink); }
+  .pickBtn { display:inline-block; font-weight:600; font-size:16px; padding:12px 18px; border-radius:12px; cursor:pointer; background:#e9e3d7; color:var(--ink); -webkit-user-select:none; user-select:none; }
+  .vh { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; clip:rect(0 0 0 0); pointer-events:none; }
+  #errBox { display:none; background:#fde8e6; color:#8a1c12; border-radius:10px; padding:10px 12px; margin:10px auto; max-width:900px; font-size:13px; white-space:pre-wrap; }
   button:disabled { opacity:.5; cursor:default; }
   .bar { height:8px; background:#e9e3d7; border-radius:8px; overflow:hidden; display:none; }
   .bar i { display:block; height:100%; width:0; background:var(--acc); }
@@ -67,17 +70,26 @@
   <h1 data-t="h1">recap do ano</h1>
   <p data-t="sub">escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis</p>
 </header>
+<div id="errBox"></div>
+<script>
+  // se algo der erro no celular, mostra na tela pra gente conseguir ver
+  (function(){
+    function show(m){ var b = document.getElementById('errBox'); if (!b) return; b.style.display = 'block'; b.textContent += (b.textContent ? '\n' : '') + 'erro: ' + m; }
+    window.addEventListener('error', function(e){ show((e.message || 'erro') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+    window.addEventListener('unhandledrejection', function(e){ show(String(e.reason && (e.reason.message || e.reason))); });
+  })();
+</script>
 <main>
   <div class="preview"><canvas id="view" width="1080" height="1920"></canvas></div>
   <div class="panel">
     <div class="box">
       <h2 data-t="s1">1. escolha as fotos ou vídeos</h2>
       <div class="btns" style="margin-bottom:10px">
-        <button class="sec" id="pickAll" data-t="pickAll">escolher as 12 de uma vez</button>
+        <label class="pickBtn" id="pickAll" for="fileAll" data-t="pickAll">escolher as 12 de uma vez</label>
       </div>
       <div class="grid" id="grid"></div>
-      <input type="file" id="fileAll" accept="image/*,video/*" multiple hidden>
-      <input type="file" id="fileOne" accept="image/*,video/*" hidden>
+      <input type="file" id="fileAll" accept="image/*,video/*" multiple class="vh">
+      <input type="file" id="fileOne" accept="image/*,video/*" class="vh">
     </div>
     <div class="box">
       <h2 data-t="s2">2. edições</h2>
@@ -770,10 +782,10 @@ function renderGrid(){
   grid.innerHTML = '';
   for (let i = 0; i < N; i++){
     const slot = document.createElement('div'); slot.className = 'slot';
-    const th = document.createElement('div'); th.className = 'thumb' + (state.photos[i] ? ' on' : '');
+    const th = document.createElement('label'); th.htmlFor = 'fileOne'; th.className = 'thumb' + (state.photos[i] ? ' on' : '');
     if (state.photos[i]) th.style.backgroundImage = `url(${state.photos[i].__url})`; else th.textContent = '+';
     if (state.videos[i]) th.innerHTML = '<span style="position:absolute;right:4px;bottom:3px;color:#fff;font-size:13px;text-shadow:0 1px 3px #0008">▶</span>';
-    th.onclick = () => { pickIndex = i; fileOne.click(); };
+    th.onclick = () => { pickIndex = i; };   // o próprio rótulo abre a escolha (funciona melhor no iPhone)
     slot.appendChild(th);
     if (state.stickers === 'custom'){
       const em = document.createElement('input'); em.type = 'text'; em.maxLength = 12; em.value = state.custom[i];
@@ -920,7 +932,6 @@ async function loadImage(file){
 }
 let refreshTimer;
 function refresh(){ clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { rebuild(); if (!playing) still(); }, 60); }
-document.getElementById('pickAll').onclick = () => fileAll.click();
 // aviso de "aguarde" enquanto as fotos são preparadas
 const loading = document.getElementById('loading'), loadingTxt = document.getElementById('loadingTxt');
 function showLoading(txt){ loadingTxt.textContent = txt; loading.hidden = false; }
