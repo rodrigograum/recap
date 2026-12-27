@@ -778,14 +778,15 @@ function renderGrid(){
 }
 // vídeos: o iPhone não deixa pular quadro a quadro dentro do vídeo na hora de gerar,
 // então, quando a pessoa escolhe, o vídeo toca escondido uma vez e guardamos quadros pequenos (12 por segundo)
-const VFPS = 12, VMAX = 12;   // até 12 s de cada vídeo
+const VFPS = 15, VMAX = 8;    // até 8 s de cada vídeo, 15 quadros por segundo
 async function loadMedia(file){
   if (!(file.type || '').startsWith('video') && !/\.(mov|mp4|m4v|webm)$/i.test(file.name || '')) return { img: await loadImage(file), video: null };
   const url = URL.createObjectURL(file);
   const v = document.createElement('video');
   v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
   v.preload = 'auto'; v.src = url;
-  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+  // tamanho normal, escondido atrás do aviso de carregando: o iPhone pula quadros de vídeo minúsculo ou quase invisível
+  v.style.cssText = 'position:fixed;left:50%;top:50%;width:90px;height:90px;object-fit:cover;transform:translate(-50%,-50%);z-index:49;pointer-events:none';
   document.body.appendChild(v);
   try {
     await new Promise((ok, bad) => { v.onloadedmetadata = ok; v.onerror = bad; setTimeout(ok, 8000); });
@@ -794,7 +795,7 @@ async function loadMedia(file){
     const g = c.getContext('2d');
     const limit = Math.min(VMAX, isFinite(v.duration) && v.duration > 0 ? v.duration : VMAX);
     const frames = []; let next = 0, poster = null;
-    try { v.playbackRate = 2; } catch (e) {}
+    try { v.playbackRate = 1; } catch (e) {}
     await v.play();
     await new Promise(done => {
       const grab = () => {
@@ -810,7 +811,7 @@ async function loadMedia(file){
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(grab); else requestAnimationFrame(grab);
       };
       v.onended = done;
-      setTimeout(done, (limit / 2 + 6) * 1000);   // segurança
+      setTimeout(done, (limit + 6) * 1000);   // segurança
       grab();
     });
     v.pause();
