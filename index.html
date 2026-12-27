@@ -56,103 +56,108 @@
   .loadingBox span { font-size:13px; opacity:.7; }
   .spin { width:34px; height:34px; border-radius:50%; border:4px solid #e7e2d8; border-top-color:#222; animation:gira .8s linear infinite; }
   @keyframes gira { to { transform:rotate(360deg); } }
+  .langs { display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
+  .langs button { background:transparent; border:2px solid transparent; border-radius:12px; font-size:26px; line-height:1; padding:4px 8px; cursor:pointer; opacity:.55; color:inherit; }
+  .langs button.on { opacity:1; border-color:#222; background:#fff; }
 </style>
 </head>
 <body>
 <header>
-  <h1>recap do ano</h1>
-  <p>escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis</p>
+  <div class="langs" id="langs"><button data-lang="pt" title="Português">🇧🇷</button><button data-lang="en" title="English">🇺🇸</button><button data-lang="es" title="Español">🇦🇷</button></div>
+  <h1 data-t="h1">recap do ano</h1>
+  <p data-t="sub">escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis</p>
 </header>
 <main>
   <div class="preview"><canvas id="view" width="1080" height="1920"></canvas></div>
   <div class="panel">
     <div class="box">
-      <h2>1. escolha as fotos ou vídeos</h2>
+      <h2 data-t="s1">1. escolha as fotos ou vídeos</h2>
       <div class="btns" style="margin-bottom:10px">
-        <button class="sec" id="pickAll">escolher as 12 de uma vez</button>
+        <button class="sec" id="pickAll" data-t="pickAll">escolher as 12 de uma vez</button>
       </div>
       <div class="grid" id="grid"></div>
       <input type="file" id="fileAll" accept="image/*,video/*" multiple hidden>
       <input type="file" id="fileOne" accept="image/*,video/*" hidden>
     </div>
     <div class="box">
-      <h2>2. edições</h2>
+      <h2 data-t="s2">2. edições</h2>
       <div class="opts">
-        <label class="row" style="grid-column:1/-1">título
+        <label class="row" style="grid-column:1/-1"><span data-t="lTitle">título</span>
           <input type="text" id="title" value="meu 2026:" maxlength="28">
         </label>
-        <label class="row">legenda das fotos
+        <label class="row"><span data-t="lLabels">legenda das fotos</span>
           <select id="labels">
-            <option value="pt">meses (jan, fev…)</option>
-            <option value="en">months (jan, feb…)</option>
-            <option value="num">números (01, 02…)</option>
-            <option value="free">escrever eu mesmo</option>
+            <option value="pt" data-t="oPt">meses (jan, fev…)</option>
+            <option value="en" data-t="oEn">meses em inglês (jan, feb…)</option>
+            <option value="es" data-t="oEs">meses em espanhol (ene, feb…)</option>
+            <option value="num" data-t="oNum">números (01, 02…)</option>
+            <option value="free" data-t="oFree">escrever eu mesmo</option>
           </select>
         </label>
-        <label class="row" style="grid-column:1/-1">figurinhas nas laterais
+        <label class="row" style="grid-column:1/-1"><span data-t="lStickers">figurinhas nas laterais</span>
           <select id="stickers">
-            <option value="off">sem figurinhas</option>
-            <option value="auto">discretas, uma dupla por mês</option>
-            <option value="custom">escolher eu mesmo (emoji em cada foto)</option>
+            <option value="off" data-t="oStOff">sem figurinhas</option>
+            <option value="auto" data-t="oStAuto">discretas, uma dupla por mês</option>
+            <option value="custom" data-t="oStCustom">escolher eu mesmo (emoji em cada foto)</option>
           </select>
         </label>
-        <label class="row" style="grid-column:1/-1">depois de aparecer, cada foto…
+        <label class="row" style="grid-column:1/-1"><span data-t="lAfter">depois de aparecer, cada foto…</span>
           <select id="after">
-            <option value="back">vai pro fundo, diminuindo pros lados</option>
-            <option value="stack">volta pra fileira de baixo</option>
+            <option value="back" data-t="oBack">vai pro fundo, diminuindo pros lados</option>
+            <option value="stack" data-t="oStack">volta pra fileira de baixo</option>
           </select>
         </label>
-        <label class="row">final do vídeo
+        <label class="row"><span data-t="lFinale">final do vídeo</span>
           <select id="finale">
-            <option value="on">álbum novo carregando</option>
-            <option value="off">sem final</option>
+            <option value="on" data-t="oFinOn">álbum novo carregando</option>
+            <option value="off" data-t="oFinOff">sem final</option>
           </select>
         </label>
-        <label class="row">texto do álbum novo
+        <label class="row"><span data-t="lFinText">texto do álbum novo</span>
           <input type="text" id="finaleText" value="2027" maxlength="16">
         </label>
-        <label class="row">tempo de cada foto
+        <label class="row"><span data-t="lSlot">tempo de cada foto</span>
           <select id="slot">
-            <option value="1">1 segundo (vídeo de 14 s)</option>
-            <option value="1.5">1,5 segundo (vídeo de 20 s)</option>
-            <option value="2">2 segundos (vídeo de 26 s)</option>
+            <option value="1" data-t="oS1">1 segundo (vídeo de 14 s)</option>
+            <option value="1.5" data-t="oS15">1,5 segundo (vídeo de 20 s)</option>
+            <option value="2" data-t="oS2">2 segundos (vídeo de 26 s)</option>
           </select>
         </label>
-        <label class="row">fundo
+        <label class="row"><span data-t="lBg">fundo</span>
           <select id="bg">
-            <option value="photo">a própria foto, desfocada</option>
-            <option value="sky">céu azul</option>
-            <option value="night">noite</option>
-            <option value="cream">creme</option>
+            <option value="photo" data-t="oPhoto">a própria foto, desfocada</option>
+            <option value="sky" data-t="oSky">céu azul</option>
+            <option value="night" data-t="oNight">noite</option>
+            <option value="cream" data-t="oCream">creme</option>
           </select>
         </label>
       </div>
     </div>
     <div class="box">
-      <h2>3. gerar vídeo</h2>
+      <h2 data-t="s3">3. gerar vídeo</h2>
       <div class="btns">
-        <button id="export">gerar vídeo</button>
+        <button id="export" data-t="export">gerar vídeo</button>
       </div>
       <div class="bar" id="bar"><i></i></div>
       <div class="msg" id="msg"></div>
     </div>
     <div class="box resultado" id="resultadoBox" hidden>
-      <h2>4. resultado</h2>
+      <h2 data-t="s4">4. resultado</h2>
       <video id="result" playsinline muted loop controls></video>
     </div>
     <div class="box" id="baixarBox" hidden>
-      <h2>5. baixar o vídeo</h2>
-      <div class="btns"><button id="baixar">baixar vídeo</button></div>
-      <div class="som">🎵 <b>som sugerido:</b> The Time of Our Lives – Miley Cyrus</div>
+      <h2 data-t="s5">5. baixar o vídeo</h2>
+      <div class="btns"><button id="baixar" data-t="baixar">baixar vídeo</button></div>
+      <div class="som">🎵 <b data-t="som">som sugerido:</b> The Time of Our Lives – Miley Cyrus</div>
     </div>
   </div>
 </main>
-<div class="loading" id="loading" hidden><div class="loadingBox"><div class="spin"></div><b>aguarde, carregando suas fotos</b><span id="loadingTxt"></span></div></div>
+<div class="loading" id="loading" hidden><div class="loadingBox"><div class="spin"></div><b data-t="wait">aguarde, carregando suas fotos</b><span id="loadingTxt"></span></div></div>
 <section class="exemplo" id="exemplo" hidden>
-  <h2>veja como fica</h2>
+  <h2 data-t="exemplo">veja como fica</h2>
   <div id="exemploEmbed"></div>
 </section>
-<footer>template criado por <a href="https://www.instagram.com/rodrigograum/" target="_blank" rel="noopener">@rodrigograum</a> · as fotos não saem do seu celular</footer>
+<footer data-t="footer" data-html>template criado por <a href="https://www.instagram.com/rodrigograum/" target="_blank" rel="noopener">@rodrigograum</a> · as fotos não saem do seu celular</footer>
 
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -175,7 +180,12 @@ const COPIES = 4;                               // a fileira repete as fotos pra
 const MONTHS = {
   pt: ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],
   en: ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],
+  es: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
 };
+const I18N = {"h1": {"pt": "recap do ano", "en": "year recap", "es": "resumen del año"}, "sub": {"pt": "escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis", "en": "pick 12 photos or videos and download a video ready for Reels, free", "es": "elige 12 fotos o videos y descarga un video listo para Reels, gratis"}, "s1": {"pt": "1. escolha as fotos ou vídeos", "en": "1. pick your photos or videos", "es": "1. elige las fotos o videos"}, "pickAll": {"pt": "escolher as 12 de uma vez", "en": "pick all 12 at once", "es": "elegir las 12 de una vez"}, "s2": {"pt": "2. edições", "en": "2. edits", "es": "2. ediciones"}, "lTitle": {"pt": "título", "en": "title", "es": "título"}, "lLabels": {"pt": "legenda das fotos", "en": "photo captions", "es": "texto de las fotos"}, "oPt": {"pt": "meses (jan, fev…)", "en": "months in Portuguese (jan, fev…)", "es": "meses en portugués (jan, fev…)"}, "oEn": {"pt": "meses em inglês (jan, feb…)", "en": "months (jan, feb…)", "es": "meses en inglés (jan, feb…)"}, "oEs": {"pt": "meses em espanhol (ene, feb…)", "en": "months in Spanish (ene, feb…)", "es": "meses (ene, feb…)"}, "oNum": {"pt": "números (01, 02…)", "en": "numbers (01, 02…)", "es": "números (01, 02…)"}, "oFree": {"pt": "escrever eu mesmo", "en": "write my own", "es": "escribir yo mismo"}, "lStickers": {"pt": "figurinhas nas laterais", "en": "stickers on the sides", "es": "stickers a los lados"}, "oStOff": {"pt": "sem figurinhas", "en": "no stickers", "es": "sin stickers"}, "oStAuto": {"pt": "discretas, uma dupla por mês", "en": "subtle, a pair per month", "es": "discretos, un par por mes"}, "oStCustom": {"pt": "escolher eu mesmo (emoji em cada foto)", "en": "choose my own (emoji on each photo)", "es": "elegir yo mismo (emoji en cada foto)"}, "lAfter": {"pt": "depois de aparecer, cada foto…", "en": "after showing up, each photo…", "es": "después de aparecer, cada foto…"}, "oBack": {"pt": "vai pro fundo, diminuindo pros lados", "en": "moves to the back, shrinking to the sides", "es": "va al fondo, achicándose hacia los lados"}, "oStack": {"pt": "volta pra fileira de baixo", "en": "goes back to the bottom row", "es": "vuelve a la fila de abajo"}, "lFinale": {"pt": "final do vídeo", "en": "video ending", "es": "final del video"}, "oFinOn": {"pt": "álbum novo carregando", "en": "new album loading", "es": "álbum nuevo cargando"}, "oFinOff": {"pt": "sem final", "en": "no ending", "es": "sin final"}, "lFinText": {"pt": "texto do álbum novo", "en": "new album text", "es": "texto del álbum nuevo"}, "lSlot": {"pt": "tempo de cada foto", "en": "time per photo", "es": "tiempo de cada foto"}, "oS1": {"pt": "1 segundo (vídeo de 14 s)", "en": "1 second (14 s video)", "es": "1 segundo (video de 14 s)"}, "oS15": {"pt": "1,5 segundo (vídeo de 20 s)", "en": "1.5 seconds (20 s video)", "es": "1,5 segundos (video de 20 s)"}, "oS2": {"pt": "2 segundos (vídeo de 26 s)", "en": "2 seconds (26 s video)", "es": "2 segundos (video de 26 s)"}, "lBg": {"pt": "fundo", "en": "background", "es": "fondo"}, "oPhoto": {"pt": "a própria foto, desfocada", "en": "the photo itself, blurred", "es": "la misma foto, desenfocada"}, "oSky": {"pt": "céu azul", "en": "blue sky", "es": "cielo azul"}, "oNight": {"pt": "noite", "en": "night", "es": "noche"}, "oCream": {"pt": "creme", "en": "cream", "es": "crema"}, "s3": {"pt": "3. gerar vídeo", "en": "3. make the video", "es": "3. crear el video"}, "export": {"pt": "gerar vídeo", "en": "make video", "es": "crear video"}, "s4": {"pt": "4. resultado", "en": "4. result", "es": "4. resultado"}, "s5": {"pt": "5. baixar o vídeo", "en": "5. download the video", "es": "5. descargar el video"}, "baixar": {"pt": "baixar vídeo", "en": "download video", "es": "descargar video"}, "som": {"pt": "som sugerido:", "en": "suggested sound:", "es": "sonido sugerido:"}, "wait": {"pt": "aguarde, carregando suas fotos", "en": "please wait, loading your photos", "es": "espera, cargando tus fotos"}, "exemplo": {"pt": "veja como fica", "en": "see how it looks", "es": "mira cómo queda"}, "footer": {"pt": "template criado por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · as fotos não saem do seu celular", "en": "template by <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · your photos never leave your phone", "es": "plantilla creada por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · las fotos no salen de tu celular"}, "gerando": {"pt": "gerando o vídeo…", "en": "making the video…", "es": "creando el video…"}, "pronto": {"pt": "pronto! veja o resultado abaixo.", "en": "done! see the result below.", "es": "¡listo! mira el resultado abajo."}, "carregandoN": {"pt": "carregando {i} de {n}…", "en": "loading {i} of {n}…", "es": "cargando {i} de {n}…"}, "carregando": {"pt": "carregando…", "en": "loading…", "es": "cargando…"}, "errVarias": {"pt": "não consegui abrir uma das fotos. tente de novo ou troque essa foto.", "en": "couldn't open one of the photos. try again or swap that photo.", "es": "no pude abrir una de las fotos. intenta de nuevo o cambia esa foto."}, "errUma": {"pt": "não consegui abrir essa foto. tente outra.", "en": "couldn't open this photo. try another one.", "es": "no pude abrir esa foto. prueba otra."}, "titleDef": {"pt": "meu 2026:", "en": "my 2026:", "es": "mi 2026:"}, "docTitle": {"pt": "recap do ano: 12 fotos em vídeo", "en": "year recap: 12 photos into a video", "es": "resumen del año: 12 fotos en video"}};
+let LANG = (() => { try { const v = localStorage.getItem('recapLang'); if (v) return v; } catch(e){}
+  const n = (navigator.language || 'pt').slice(0,2); return n === 'es' ? 'es' : n === 'en' ? 'en' : 'pt'; })();
+const tr = (k, vars) => { let x = (I18N[k] && I18N[k][LANG]) || k; if (vars) for (const v in vars) x = x.replace('{'+v+'}', vars[v]); return x; };
 const state = { photos: Array(N).fill(null), labels: Array(N).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', custom: Array(N).fill(''), videos: Array(N).fill(null) };
 
 // ---------- utilidades ----------
@@ -508,7 +518,7 @@ function paintNext(t){
     g.strokeStyle = `rgba(58,54,49,${0.15 + 0.75 * fade})`;
     g.beginPath(); g.moveTo(cx + Math.cos(a) * 22, cy + Math.sin(a) * 22); g.lineTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44); g.stroke();
   }
-  g.fillStyle = '#7a746a'; g.font = '500 58px Caveat'; g.fillText(state.labelMode === 'en' ? 'loading…' : 'carregando…', CW / 2, PY + PH + (CH - PY - PH) / 2 + 4);
+  g.fillStyle = '#7a746a'; g.font = '500 58px Caveat'; g.fillText(tr('carregando'), CW / 2, PY + PH + (CH - PY - PH) / 2 + 4);
   nextTex.needsUpdate = true;
 }
 function poseNext(t){
@@ -553,7 +563,7 @@ function still(){ state.videos.forEach(v => v && v.pause()); renderAt(vg, INTRO 
 const msg = document.getElementById('msg'), bar = document.getElementById('bar');
 async function exportVideo(){
   const btn = document.getElementById('export'); btn.disabled = true; playing = false;
-  bar.style.display = 'block'; msg.textContent = 'gerando o vídeo…';
+  bar.style.display = 'block'; msg.textContent = tr('gerando');
   const work = document.createElement('canvas'); work.width = W; work.height = H;
   const wg = work.getContext('2d');
   const frames = Math.round(dur() * FPS);
@@ -593,7 +603,7 @@ async function exportVideo(){
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     }
   };
-  msg.textContent = 'pronto! veja o resultado abaixo.';
+  msg.textContent = tr('pronto');
   btn.disabled = false; still(); showResult(url);
   return blob;
 }
@@ -642,7 +652,7 @@ function renderGrid(){
     }
     if (state.labelMode === 'free'){
       const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 14; inp.value = state.labels[i];
-      inp.placeholder = MONTHS.pt[i];
+      inp.placeholder = MONTHS[LANG][i];
       inp.oninput = () => { state.labels[i] = inp.value; refresh(); };
       slot.appendChild(inp);
     }
@@ -694,19 +704,33 @@ fileAll.onchange = async () => {
   if (!files.length) return;
   try {
     for (let i = 0; i < files.length; i++){
-      showLoading(`carregando ${i + 1} de ${files.length}…`);
+      showLoading(tr('carregandoN', { i: i + 1, n: files.length }));
       setMedia(i, await loadMedia(files[i]));
     }
-  } catch (err){ alertMsg('não consegui abrir uma das fotos. tente de novo ou troque essa foto.'); }
+  } catch (err){ alertMsg(tr('errVarias')); }
   finally { loading.hidden = true; fileAll.value = ''; renderGrid(); refresh(); }
 };
 fileOne.onchange = async () => {
   if (!fileOne.files[0]) return;
-  try { showLoading('carregando…'); setMedia(pickIndex, await loadMedia(fileOne.files[0])); }
-  catch (err){ alertMsg('não consegui abrir essa foto. tente outra.'); }
+  try { showLoading(tr('carregando')); setMedia(pickIndex, await loadMedia(fileOne.files[0])); }
+  catch (err){ alertMsg(tr('errUma')); }
   finally { loading.hidden = true; fileOne.value = ''; renderGrid(); refresh(); }
 };
-function alertMsg(t){ const m = document.getElementById('msg'); m.textContent = t; }
+function alertMsg(txt){ const m = document.getElementById('msg'); m.textContent = txt; }
+function applyLang(l){
+  const old = LANG; LANG = l; try { localStorage.setItem('recapLang', l); } catch(e){}
+  document.documentElement.lang = { pt:'pt-BR', en:'en', es:'es' }[l];
+  document.title = tr('docTitle');
+  document.querySelectorAll('[data-t]').forEach(el => { if (el.hasAttribute('data-html')) el.innerHTML = tr(el.dataset.t); else el.textContent = tr(el.dataset.t); });
+  document.querySelectorAll('#langs button').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
+  // acompanha o idioma: meses das fotos e título padrão
+  const sel = document.getElementById('labels');
+  if (['pt','en','es'].includes(sel.value)){ sel.value = l; state.labelMode = l; }
+  const ti = document.getElementById('title');
+  if (ti.value === I18N.titleDef[old] || Object.values(I18N.titleDef).includes(ti.value)){ ti.value = tr('titleDef'); state.title = ti.value; }
+  renderGrid(); refresh();
+}
+document.querySelectorAll('#langs button').forEach(b => b.onclick = () => applyLang(b.dataset.lang));
 document.getElementById('title').oninput = e => { state.title = e.target.value; if (!playing) still(); };
 document.getElementById('labels').onchange = e => { state.labelMode = e.target.value; renderGrid(); refresh(); };
 document.getElementById('stickers').onchange = e => { state.stickers = e.target.value; renderGrid(); if (!playing) still(); };
@@ -751,6 +775,7 @@ if (params.get('stickers')) state.stickers = params.get('stickers');
 if (params.get('slot')) SLOT = Number(params.get('slot'));
 if (params.has('video')){ const b = await (await fetch('teste/video.mp4')).blob(); setMedia(5, await loadMedia(new File([b], 'video.mp4', { type: 'video/mp4' }))); }
 renderGrid(); rebuild(); still();
+applyLang(LANG);
 window.__recap = { renderAt, exportVideo, dur, state, refresh };
 if (params.has('auto')){
   // teste automático: manda quadros de amostra e o vídeo pro servidor local
