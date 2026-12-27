@@ -123,6 +123,13 @@
             <option value="2" data-t="oS2">2 segundos (vídeo de 26 s)</option>
           </select>
         </label>
+        <label class="row" style="grid-column:1/-1"><span data-t="lMusic">música de fundo</span>
+          <select id="music">
+            <option value="soft" data-t="oSoft">trilha suave (feita pra esse vídeo)</option>
+            <option value="upbeat" data-t="oUp">trilha animada (feita pra esse vídeo)</option>
+            <option value="off" data-t="oMOff">sem música</option>
+          </select>
+        </label>
         <label class="row"><span data-t="lBg">fundo</span>
           <select id="bg">
             <option value="photo" data-t="oPhoto">a própria foto, desfocada</option>
@@ -182,11 +189,11 @@ const MONTHS = {
   en: ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],
   es: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
 };
-const I18N = {"h1": {"pt": "recap do ano", "en": "year recap", "es": "resumen del año"}, "sub": {"pt": "escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis", "en": "pick 12 photos or videos and download a video ready for Reels, free", "es": "elige 12 fotos o videos y descarga un video listo para Reels, gratis"}, "s1": {"pt": "1. escolha as fotos ou vídeos", "en": "1. pick your photos or videos", "es": "1. elige las fotos o videos"}, "pickAll": {"pt": "escolher as 12 de uma vez", "en": "pick all 12 at once", "es": "elegir las 12 de una vez"}, "s2": {"pt": "2. edições", "en": "2. edits", "es": "2. ediciones"}, "lTitle": {"pt": "título", "en": "title", "es": "título"}, "lLabels": {"pt": "legenda das fotos", "en": "photo captions", "es": "texto de las fotos"}, "oPt": {"pt": "meses (jan, fev…)", "en": "months in Portuguese (jan, fev…)", "es": "meses en portugués (jan, fev…)"}, "oEn": {"pt": "meses em inglês (jan, feb…)", "en": "months (jan, feb…)", "es": "meses en inglés (jan, feb…)"}, "oEs": {"pt": "meses em espanhol (ene, feb…)", "en": "months in Spanish (ene, feb…)", "es": "meses (ene, feb…)"}, "oNum": {"pt": "números (01, 02…)", "en": "numbers (01, 02…)", "es": "números (01, 02…)"}, "oFree": {"pt": "escrever eu mesmo", "en": "write my own", "es": "escribir yo mismo"}, "lStickers": {"pt": "figurinhas nas laterais", "en": "stickers on the sides", "es": "stickers a los lados"}, "oStOff": {"pt": "sem figurinhas", "en": "no stickers", "es": "sin stickers"}, "oStAuto": {"pt": "discretas, uma dupla por mês", "en": "subtle, a pair per month", "es": "discretos, un par por mes"}, "oStCustom": {"pt": "escolher eu mesmo (emoji em cada foto)", "en": "choose my own (emoji on each photo)", "es": "elegir yo mismo (emoji en cada foto)"}, "lAfter": {"pt": "depois de aparecer, cada foto…", "en": "after showing up, each photo…", "es": "después de aparecer, cada foto…"}, "oBack": {"pt": "vai pro fundo, diminuindo pros lados", "en": "moves to the back, shrinking to the sides", "es": "va al fondo, achicándose hacia los lados"}, "oStack": {"pt": "volta pra fileira de baixo", "en": "goes back to the bottom row", "es": "vuelve a la fila de abajo"}, "lFinale": {"pt": "final do vídeo", "en": "video ending", "es": "final del video"}, "oFinOn": {"pt": "álbum novo carregando", "en": "new album loading", "es": "álbum nuevo cargando"}, "oFinOff": {"pt": "sem final", "en": "no ending", "es": "sin final"}, "lFinText": {"pt": "texto do álbum novo", "en": "new album text", "es": "texto del álbum nuevo"}, "lSlot": {"pt": "tempo de cada foto", "en": "time per photo", "es": "tiempo de cada foto"}, "oS1": {"pt": "1 segundo (vídeo de 14 s)", "en": "1 second (14 s video)", "es": "1 segundo (video de 14 s)"}, "oS15": {"pt": "1,5 segundo (vídeo de 20 s)", "en": "1.5 seconds (20 s video)", "es": "1,5 segundos (video de 20 s)"}, "oS2": {"pt": "2 segundos (vídeo de 26 s)", "en": "2 seconds (26 s video)", "es": "2 segundos (video de 26 s)"}, "lBg": {"pt": "fundo", "en": "background", "es": "fondo"}, "oPhoto": {"pt": "a própria foto, desfocada", "en": "the photo itself, blurred", "es": "la misma foto, desenfocada"}, "oSky": {"pt": "céu azul", "en": "blue sky", "es": "cielo azul"}, "oNight": {"pt": "noite", "en": "night", "es": "noche"}, "oCream": {"pt": "creme", "en": "cream", "es": "crema"}, "s3": {"pt": "3. gerar vídeo", "en": "3. make the video", "es": "3. crear el video"}, "export": {"pt": "gerar vídeo", "en": "make video", "es": "crear video"}, "s4": {"pt": "4. resultado", "en": "4. result", "es": "4. resultado"}, "s5": {"pt": "5. baixar o vídeo", "en": "5. download the video", "es": "5. descargar el video"}, "baixar": {"pt": "baixar vídeo", "en": "download video", "es": "descargar video"}, "som": {"pt": "som sugerido:", "en": "suggested sound:", "es": "sonido sugerido:"}, "wait": {"pt": "aguarde, carregando suas fotos", "en": "please wait, loading your photos", "es": "espera, cargando tus fotos"}, "exemplo": {"pt": "veja como fica", "en": "see how it looks", "es": "mira cómo queda"}, "footer": {"pt": "template criado por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · as fotos não saem do seu celular", "en": "template by <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · your photos never leave your phone", "es": "plantilla creada por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · las fotos no salen de tu celular"}, "gerando": {"pt": "gerando o vídeo…", "en": "making the video…", "es": "creando el video…"}, "pronto": {"pt": "pronto! veja o resultado abaixo.", "en": "done! see the result below.", "es": "¡listo! mira el resultado abajo."}, "carregandoN": {"pt": "carregando {i} de {n}…", "en": "loading {i} of {n}…", "es": "cargando {i} de {n}…"}, "carregando": {"pt": "carregando…", "en": "loading…", "es": "cargando…"}, "errVarias": {"pt": "não consegui abrir uma das fotos. tente de novo ou troque essa foto.", "en": "couldn't open one of the photos. try again or swap that photo.", "es": "no pude abrir una de las fotos. intenta de nuevo o cambia esa foto."}, "errUma": {"pt": "não consegui abrir essa foto. tente outra.", "en": "couldn't open this photo. try another one.", "es": "no pude abrir esa foto. prueba otra."}, "titleDef": {"pt": "meu 2026:", "en": "my 2026:", "es": "mi 2026:"}, "docTitle": {"pt": "recap do ano: 12 fotos em vídeo", "en": "year recap: 12 photos into a video", "es": "resumen del año: 12 fotos en video"}};
+const I18N = {"h1": {"pt": "recap do ano", "en": "year recap", "es": "resumen del año"}, "sub": {"pt": "escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis", "en": "pick 12 photos or videos and download a video ready for Reels, free", "es": "elige 12 fotos o videos y descarga un video listo para Reels, gratis"}, "s1": {"pt": "1. escolha as fotos ou vídeos", "en": "1. pick your photos or videos", "es": "1. elige las fotos o videos"}, "pickAll": {"pt": "escolher as 12 de uma vez", "en": "pick all 12 at once", "es": "elegir las 12 de una vez"}, "s2": {"pt": "2. edições", "en": "2. edits", "es": "2. ediciones"}, "lTitle": {"pt": "título", "en": "title", "es": "título"}, "lLabels": {"pt": "legenda das fotos", "en": "photo captions", "es": "texto de las fotos"}, "oPt": {"pt": "meses (jan, fev…)", "en": "months in Portuguese (jan, fev…)", "es": "meses en portugués (jan, fev…)"}, "oEn": {"pt": "meses em inglês (jan, feb…)", "en": "months (jan, feb…)", "es": "meses en inglés (jan, feb…)"}, "oEs": {"pt": "meses em espanhol (ene, feb…)", "en": "months in Spanish (ene, feb…)", "es": "meses (ene, feb…)"}, "oNum": {"pt": "números (01, 02…)", "en": "numbers (01, 02…)", "es": "números (01, 02…)"}, "oFree": {"pt": "escrever eu mesmo", "en": "write my own", "es": "escribir yo mismo"}, "lStickers": {"pt": "figurinhas nas laterais", "en": "stickers on the sides", "es": "stickers a los lados"}, "oStOff": {"pt": "sem figurinhas", "en": "no stickers", "es": "sin stickers"}, "oStAuto": {"pt": "discretas, uma dupla por mês", "en": "subtle, a pair per month", "es": "discretos, un par por mes"}, "oStCustom": {"pt": "escolher eu mesmo (emoji em cada foto)", "en": "choose my own (emoji on each photo)", "es": "elegir yo mismo (emoji en cada foto)"}, "lAfter": {"pt": "depois de aparecer, cada foto…", "en": "after showing up, each photo…", "es": "después de aparecer, cada foto…"}, "oBack": {"pt": "vai pro fundo, diminuindo pros lados", "en": "moves to the back, shrinking to the sides", "es": "va al fondo, achicándose hacia los lados"}, "oStack": {"pt": "volta pra fileira de baixo", "en": "goes back to the bottom row", "es": "vuelve a la fila de abajo"}, "lFinale": {"pt": "final do vídeo", "en": "video ending", "es": "final del video"}, "oFinOn": {"pt": "álbum novo carregando", "en": "new album loading", "es": "álbum nuevo cargando"}, "oFinOff": {"pt": "sem final", "en": "no ending", "es": "sin final"}, "lFinText": {"pt": "texto do álbum novo", "en": "new album text", "es": "texto del álbum nuevo"}, "lSlot": {"pt": "tempo de cada foto", "en": "time per photo", "es": "tiempo de cada foto"}, "oS1": {"pt": "1 segundo (vídeo de 14 s)", "en": "1 second (14 s video)", "es": "1 segundo (video de 14 s)"}, "oS15": {"pt": "1,5 segundo (vídeo de 20 s)", "en": "1.5 seconds (20 s video)", "es": "1,5 segundos (video de 20 s)"}, "oS2": {"pt": "2 segundos (vídeo de 26 s)", "en": "2 seconds (26 s video)", "es": "2 segundos (video de 26 s)"}, "lBg": {"pt": "fundo", "en": "background", "es": "fondo"}, "oPhoto": {"pt": "a própria foto, desfocada", "en": "the photo itself, blurred", "es": "la misma foto, desenfocada"}, "oSky": {"pt": "céu azul", "en": "blue sky", "es": "cielo azul"}, "oNight": {"pt": "noite", "en": "night", "es": "noche"}, "oCream": {"pt": "creme", "en": "cream", "es": "crema"}, "s3": {"pt": "3. gerar vídeo", "en": "3. make the video", "es": "3. crear el video"}, "export": {"pt": "gerar vídeo", "en": "make video", "es": "crear video"}, "s4": {"pt": "4. resultado", "en": "4. result", "es": "4. resultado"}, "s5": {"pt": "5. baixar o vídeo", "en": "5. download the video", "es": "5. descargar el video"}, "baixar": {"pt": "baixar vídeo", "en": "download video", "es": "descargar video"}, "som": {"pt": "som sugerido:", "en": "suggested sound:", "es": "sonido sugerido:"}, "wait": {"pt": "aguarde, carregando suas fotos", "en": "please wait, loading your photos", "es": "espera, cargando tus fotos"}, "exemplo": {"pt": "veja como fica", "en": "see how it looks", "es": "mira cómo queda"}, "footer": {"pt": "template criado por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · as fotos não saem do seu celular", "en": "template by <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · your photos never leave your phone", "es": "plantilla creada por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · las fotos no salen de tu celular"}, "gerando": {"pt": "gerando o vídeo…", "en": "making the video…", "es": "creando el video…"}, "pronto": {"pt": "pronto! veja o resultado abaixo.", "en": "done! see the result below.", "es": "¡listo! mira el resultado abajo."}, "carregandoN": {"pt": "carregando {i} de {n}…", "en": "loading {i} of {n}…", "es": "cargando {i} de {n}…"}, "carregando": {"pt": "carregando…", "en": "loading…", "es": "cargando…"}, "errVarias": {"pt": "não consegui abrir uma das fotos. tente de novo ou troque essa foto.", "en": "couldn't open one of the photos. try again or swap that photo.", "es": "no pude abrir una de las fotos. intenta de nuevo o cambia esa foto."}, "errUma": {"pt": "não consegui abrir essa foto. tente outra.", "en": "couldn't open this photo. try another one.", "es": "no pude abrir esa foto. prueba otra."}, "titleDef": {"pt": "meu 2026:", "en": "my 2026:", "es": "mi 2026:"}, "docTitle": {"pt": "recap do ano: 12 fotos em vídeo", "en": "year recap: 12 photos into a video", "es": "resumen del año: 12 fotos en video"}, "lMusic": {"pt": "música de fundo", "en": "background music", "es": "música de fondo"}, "oSoft": {"pt": "trilha suave (feita pra esse vídeo)", "en": "soft track (made for this video)", "es": "pista suave (hecha para este video)"}, "oUp": {"pt": "trilha animada (feita pra esse vídeo)", "en": "upbeat track (made for this video)", "es": "pista animada (hecha para este video)"}, "oMOff": {"pt": "sem música", "en": "no music", "es": "sin música"}};
 let LANG = (() => { try { const v = localStorage.getItem('recapLang'); if (v) return v; } catch(e){}
   const n = (navigator.language || 'pt').slice(0,2); return n === 'es' ? 'es' : n === 'en' ? 'en' : 'pt'; })();
 const tr = (k, vars) => { let x = (I18N[k] && I18N[k][LANG]) || k; if (vars) for (const v in vars) x = x.replace('{'+v+'}', vars[v]); return x; };
-const state = { photos: Array(N).fill(null), labels: Array(N).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', custom: Array(N).fill(''), videos: Array(N).fill(null) };
+const state = { photos: Array(N).fill(null), labels: Array(N).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', music: 'soft', custom: Array(N).fill(''), videos: Array(N).fill(null) };
 
 // ---------- utilidades ----------
 const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x));
@@ -561,6 +568,101 @@ function still(){ state.videos.forEach(v => v && v.pause()); renderAt(vg, INTRO 
 
 // ---------- exportar ----------
 const msg = document.getElementById('msg'), bar = document.getElementById('bar');
+// ---------- trilha própria, criada aqui mesmo e sincronizada com as fotos ----------
+// 120 batidas por minuto; cada foto começa num tempo forte e ganha um acorde novo
+async function renderMusic(style, total){
+  const SR = 44100, ctx = new OfflineAudioContext(2, Math.ceil(total * SR), SR);
+  const master = ctx.createGain(); master.gain.value = 1.5;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
+  master.connect(comp); comp.connect(ctx.destination);
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const BEAT = 0.5, per = Math.round(SLOT / BEAT);
+  // dó, sol, lá menor, fá: cada foto ganha um acorde
+  const CH = [[60,64,67],[55,59,62],[57,60,64],[53,57,60]], ROOT = [36,43,45,41];
+  const up = style === 'upbeat';
+  const noise = ctx.createBuffer(1, SR, SR); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+
+  function tone(f, t0, len, { type = 'sine', vol = .2, a = .01, pan = 0, cut = 0 } = {}){
+    if (vol <= 0) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner();
+    o.type = type; o.frequency.value = f; p.pan.value = pan;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + a);
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + len);
+    let node = o;
+    if (cut){ const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; o.connect(lp); node = lp; }
+    node.connect(g); g.connect(p); p.connect(master); o.start(t0); o.stop(t0 + len + .05);
+  }
+  function kick(t0, vol){
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(140, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + .14);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + .35);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + .4);
+  }
+  function hiss(t0, len, vol, freq, type = 'highpass'){
+    const b = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    b.buffer = noise; f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + len);
+    b.connect(f); f.connect(g); g.connect(master); b.start(t0); b.stop(t0 + len + .02);
+  }
+
+  // entrada: um "uooosh" subindo até a primeira foto
+  { const b = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    b.buffer = noise; f.type = 'bandpass'; f.Q.value = 2;
+    f.frequency.setValueAtTime(300, 0); f.frequency.exponentialRampToValueAtTime(4000, INTRO);
+    g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(up ? .12 : .07, INTRO); g.gain.linearRampToValueAtTime(0, INTRO + .05);
+    b.connect(f); f.connect(g); g.connect(master); b.start(0); b.stop(INTRO + .1); }
+
+  for (let k = 0; k < N; k++){
+    const t0 = S(k), ch = CH[k % 4], root = ROOT[k % 4];
+    // brilhinho na troca de foto
+    tone(hz(ch[2] + 24), t0, .9, { vol: up ? .05 : .07, pan: k % 2 ? .4 : -.4 });
+    tone(hz(ch[0] + 36), t0 + .02, .6, { vol: .025, pan: k % 2 ? -.3 : .3 });
+    for (let b = 0; b < per; b++){
+      const tb = t0 + b * BEAT;
+      if (up){
+        kick(tb, .55);
+        if (b % 2 === 1) hiss(tb, .16, .22, 1500, 'bandpass');        // palma
+        hiss(tb + BEAT / 2, .05, .07, 7000);                           // chimbal
+        tone(hz(root), tb, .22, { type: 'triangle', vol: .22 });      // baixo
+        tone(hz(root + 12), tb + BEAT / 2, .18, { type: 'triangle', vol: .12 });
+        ch.forEach((n, j) => tone(hz(n + 12), tb + .005 * j, .3, { type: 'sawtooth', vol: .035, cut: 2200, pan: (j - 1) * .5 }));
+      } else {
+        if (b === 0) kick(tb, .28);
+        hiss(tb + BEAT / 2, .08, .025, 6000);                          // chocalho bem baixinho
+        const n = ch[b % 3] + (b >= 3 ? 12 : 0);                       // acorde dedilhado
+        tone(hz(n), tb, 1.2, { type: 'triangle', vol: .09, pan: (b % 3 - 1) * .4 });
+        tone(hz(n + 12), tb, .8, { vol: .03 });
+      }
+    }
+    // camada de fundo segurando o acorde
+    ch.forEach((n, j) => tone(hz(n), t0, SLOT + .3, { type: up ? 'sine' : 'triangle', vol: up ? .03 : .045, a: .15, pan: (j - 1) * .6, cut: 1800 }));
+    if (!up) tone(hz(root), t0, SLOT, { vol: .16, a: .05 });
+  }
+  // final: acorde aberto e notinhas subindo, como algo carregando
+  const tf = endT();
+  [48, 60, 64, 67, 72].forEach((n, j) => tone(hz(n), tf, total - tf, { type: 'triangle', vol: .06, a: .3, pan: (j - 2) * .3 }));
+  if (state.finale) [72, 76, 79, 84, 79, 76].forEach((n, j) => tone(hz(n), tf + .45 + j * .3, .5, { vol: .045, pan: j % 2 ? .4 : -.4 }));
+  // some suavemente no fim
+  master.gain.setValueAtTime(1.5, Math.max(0, total - 1.0)); master.gain.linearRampToValueAtTime(0, total);
+  return await ctx.startRendering();
+}
+async function encodeAudio(buf, muxer){
+  const enc = new AudioEncoder({ output: (c, meta) => muxer.addAudioChunk(c, meta), error: e => console.warn(e) });
+  enc.configure({ codec: 'mp4a.40.2', sampleRate: buf.sampleRate, numberOfChannels: 2, bitrate: 160000 });
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), STEP = 4096;
+  for (let i = 0; i < buf.length; i += STEP){
+    const n = Math.min(STEP, buf.length - i), data = new Float32Array(n * 2);
+    data.set(L.subarray(i, i + n), 0); data.set(R.subarray(i, i + n), n);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: buf.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i * 1e6 / buf.sampleRate), data });
+    enc.encode(ad); ad.close();
+  }
+  await enc.flush(); enc.close();
+}
+async function audioOk(){
+  try { return 'AudioEncoder' in window && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 44100, numberOfChannels: 2, bitrate: 160000 })).supported; }
+  catch (e){ return false; }
+}
+
 async function exportVideo(){
   const btn = document.getElementById('export'); btn.disabled = true; playing = false;
   bar.style.display = 'block'; msg.textContent = tr('gerando');
@@ -572,7 +674,10 @@ async function exportVideo(){
     if (!('VideoEncoder' in window)) throw new Error('sem VideoEncoder');
     const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
     const codec = await pickCodec();
-    const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
+    const withMusic = state.music !== 'off' && await audioOk();
+    const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS },
+      ...(withMusic ? { audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 44100 } } : {}), fastStart: 'in-memory' });
+    if (withMusic){ try { await encodeAudio(await renderMusic(state.music, dur()), muxer); } catch (e){ console.warn('sem música:', e); } }
     const enc = new VideoEncoder({ output: (c, meta) => muxer.addVideoChunk(c, meta), error: e => { throw e; } });
     enc.configure({ codec, width: W, height: H, bitrate: 12_000_000, framerate: FPS });
     for (let i = 0; i < frames; i++){
@@ -732,6 +837,7 @@ function applyLang(l){
 }
 document.querySelectorAll('#langs button').forEach(b => b.onclick = () => applyLang(b.dataset.lang));
 document.getElementById('title').oninput = e => { state.title = e.target.value; if (!playing) still(); };
+document.getElementById('music').onchange = e => { state.music = e.target.value; };
 document.getElementById('labels').onchange = e => { state.labelMode = e.target.value; renderGrid(); refresh(); };
 document.getElementById('stickers').onchange = e => { state.stickers = e.target.value; renderGrid(); if (!playing) still(); };
 document.getElementById('slot').onchange = e => { SLOT = Number(e.target.value); if (!playing) still(); };
@@ -742,7 +848,9 @@ document.getElementById('bg').onchange = e => { state.bg = e.target.value; if (!
 // o vídeo pronto aparece no lugar da prévia; qualquer mudança volta pro modo de edição
 const result = document.getElementById('result'), resultBox = document.getElementById('resultadoBox'), baixarBox = document.getElementById('baixarBox');
 function showResult(url){
-  result.src = url; resultBox.hidden = false; baixarBox.hidden = false; result.play().catch(() => {});
+  result.src = url; resultBox.hidden = false; baixarBox.hidden = false;
+  result.muted = state.music === 'off';
+  result.play().catch(() => { result.muted = true; result.play().catch(() => {}); });
   resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function hideResult(e){
@@ -772,6 +880,7 @@ if (params.has('teste')){
   }
 }
 if (params.get('stickers')) state.stickers = params.get('stickers');
+if (params.get('music')) state.music = params.get('music');
 if (params.get('slot')) SLOT = Number(params.get('slot'));
 if (params.has('video')){ const b = await (await fetch('teste/video.mp4')).blob(); setMedia(5, await loadMedia(new File([b], 'video.mp4', { type: 'video/mp4' }))); }
 renderGrid(); rebuild(); still();
