@@ -718,9 +718,16 @@ function renderCount(g, t){
   g.fillStyle = '#ffffff'; g.textAlign = 'left';
   g.fillText(head, x0, yb);
   const dy = 150;
-  g.globalAlpha = appear * (1 - roll); g.fillText(from.slice(pre), x0 + wHead, yb - roll * dy);
-  g.globalAlpha = appear * roll; g.fillText(to.slice(pre), x0 + wHead, yb + (1 - roll) * dy);
-  g.globalAlpha = appear;
+  g.save();
+  g.beginPath(); g.rect(x0 + wHead - 20, yb - 185, Math.max(wOld, wNew) + 60, 215); g.clip();
+  const aOld = appear * (1 - roll), aNew = appear * roll;
+  g.globalAlpha = 1;
+  g.shadowColor = `rgba(0,0,0,${0.35 * aOld})`; g.fillStyle = `rgba(255,255,255,${aOld})`;
+  if (aOld > 0.004) g.fillText(from.slice(pre), x0 + wHead, yb - roll * dy);
+  g.shadowColor = `rgba(0,0,0,${0.35 * aNew})`; g.fillStyle = `rgba(255,255,255,${aNew})`;
+  if (aNew > 0.004) g.fillText(to.slice(pre), x0 + wHead, yb + (1 - roll) * dy);
+  g.restore();
+  g.globalAlpha = appear; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 20; g.textAlign = 'left';
   g.font = '50px Anton'; g.fillText(`${day}/365`, x0 + 8, yb - 205);
   g.font = '46px Anton'; g.fillText(tr('novoComeco'), x0 + 6, yb + 62);
   g.shadowBlur = 0; g.globalAlpha = 1;
@@ -846,7 +853,10 @@ async function reelAudio(total){
 }
 async function encodeAudio(buf, muxer){
   let chunks = 0;
-  const enc = new AudioEncoder({ output: (c, meta) => { chunks++; muxer.addAudioChunk(c, meta); }, error: e => console.warn(e) });
+  const FI = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].indexOf(buf.sampleRate);
+  const asc = new Uint8Array([(2 << 3) | (FI >> 1), ((FI & 1) << 7) | (2 << 3)]);   // AAC-LC, estéreo
+  const dc = { codec: 'mp4a.40.2', sampleRate: buf.sampleRate, numberOfChannels: 2, description: asc };
+  const enc = new AudioEncoder({ output: (c) => { muxer.addAudioChunk(c, chunks++ === 0 ? { decoderConfig: dc } : undefined); }, error: e => console.warn(e) });
   enc.configure({ codec: 'mp4a.40.2', sampleRate: buf.sampleRate, numberOfChannels: 2, bitrate: 160000 });
   const L = buf.getChannelData(0), R = buf.getChannelData(1), STEP = 4096;
   for (let i = 0; i < buf.length; i += STEP){
