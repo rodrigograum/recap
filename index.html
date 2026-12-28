@@ -1164,15 +1164,19 @@ const loading = document.getElementById('loading'), loadingTxt = document.getEle
 function showLoading(txt){ loadingTxt.textContent = txt; loading.hidden = false; }
 async function pickMany(input, offset){
   const count = state.model === 'count';
-  const files = [...input.files].slice(0, count ? NMAX - offset : N);
-  if (!files.length) return;
-  if (count && offset + files.length > N && !state.extra){ state.extra = true; document.getElementById('extra').value = '24'; }
+  // "adicionar mais" (offset = null) preenche primeiro os quadrados vazios
+  const slots = offset === null
+    ? [...Array(NMAX).keys()].filter(i => !state.photos[i])
+    : [...Array(count ? NMAX : N).keys()].slice(offset);
+  const files = [...input.files].slice(0, slots.length);
+  if (!files.length){ input.value = ''; return; }
+  if (count && Math.max(...slots.slice(0, files.length)) >= N && !state.extra){ state.extra = true; document.getElementById('extra').value = '24'; }
   const done = [];
   showLoading(tr('carregandoN', { i: 1, n: files.length }));
   await nextFrame();
   try {
     for (let j = 0; j < files.length; j++){
-      const i = offset + j;
+      const i = slots[j];
       showLoading(tr('carregandoN', { i: j + 1, n: files.length }));
       if (/^video|\.(mov|mp4|m4v)$/i.test(files[j].type || files[j].name)) showLoading(tr('prepVideo', { i: j + 1, n: files.length }));
       { const m = await loadMedia(files[j]); m.gps = await readGPS(files[j]); setMedia(i, m); }
@@ -1185,7 +1189,7 @@ async function pickMany(input, offset){
   if (state.place === 'on') await fillCities();
 }
 fileAll.onchange = () => pickMany(fileAll, 0);
-document.getElementById('fileMore').onchange = e => { state.extra = true; document.getElementById('extra').value = '24'; pickMany(e.target, N); };
+document.getElementById('fileMore').onchange = e => pickMany(e.target, null);
 document.getElementById('extra').onchange = e => { state.extra = e.target.value === '24'; renderGrid(); if (!playing) still(); };
 function releaseVideo(v){
   if (!v) return;
