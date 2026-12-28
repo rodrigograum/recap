@@ -624,7 +624,7 @@ function poseNext(t){
 }
 // ---------- modelo "contagem": vídeo de fundo, fotos voando e 2026 virando 2027 ----------
 const flyStart = k => S(k - 1);                       // a foto 2 sai no momento 1 da música, e assim por diante
-const FLY_LIFE = () => Math.max(4.6, 4.4 * SLOT);
+const FLY_LIFE = () => Math.max(7, 6.5 * SLOT);
 const FLY_DIRS = [-2.45, -0.62, 2.55, 0.55, -2.0, -1.05, 2.2, 0.95, -2.75, -0.3, 2.85];   // ângulos de saída
 function mediaOf(k, t){
   const v = state.videos[k];
@@ -659,7 +659,7 @@ function renderCount(g, t){
   live.reverse();
   for (const [k, p0] of live){
     const p = Math.max(0, p0), a = FLY_DIRS[(k - 1) % FLY_DIRS.length];
-    const e = Math.pow(p, 1.9);
+    const e = Math.pow(p, 1.6);
     const cx = W / 2 + Math.cos(a) * e * 760 + Math.cos(a) * 80;
     const cy = 905 + Math.sin(a) * e * 1150 + Math.sin(a) * 60;
     const sc = 0.4 + 0.9 * Math.pow(p, 1.3);
@@ -673,11 +673,11 @@ function renderCount(g, t){
   }
   g.globalAlpha = 1;
   // contador de dias, ano rolando e o subtítulo
-  const pr = clamp((t - 0.15) / (end - 0.15));
+  const pr = clamp((t - 0.15) / (T - 0.9 - 0.15));
   const day = Math.max(1, Math.round(1 + 364 * easeInOut(pr)));
   const from = '2026', to = (state.finaleText || '2027').trim().slice(0, 8);
   let pre = 0; while (pre < Math.min(from.length, to.length) && from[pre] === to[pre]) pre++;
-  const roll = easeInOut(clamp((t - 0.9) / (end - 0.9)));
+  const rp = clamp((t - 0.8) / (T - 0.9 - 0.8)), roll = rp * rp * (3 - 2 * rp) * 0.5 + rp * 0.5;
   const appear = clamp(t / 0.45);
   g.globalAlpha = appear; g.textBaseline = 'alphabetic';
   g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 20;
