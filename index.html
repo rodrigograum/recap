@@ -708,7 +708,7 @@ function renderCount(g, t){
   g.fillText(head, x0, yb);
   const dy = 150;
   g.globalAlpha = appear * (1 - roll); g.fillText(from.slice(pre), x0 + wHead, yb - roll * dy);
-  g.globalAlpha = appear * Math.min(1, roll * 1.4); g.fillText(to.slice(pre), x0 + wHead, yb + (1 - roll) * dy);
+  g.globalAlpha = appear * roll; g.fillText(to.slice(pre), x0 + wHead, yb + (1 - roll) * dy);
   g.globalAlpha = appear;
   g.font = '50px Anton'; g.fillText(`${day}/365`, x0 + 8, yb - 205);
   g.font = '46px Anton'; g.fillText(tr('novoComeco'), x0 + 6, yb + 62);
@@ -834,7 +834,8 @@ async function reelAudio(total){
   return ctx.startRendering();
 }
 async function encodeAudio(buf, muxer){
-  const enc = new AudioEncoder({ output: (c, meta) => muxer.addAudioChunk(c, meta), error: e => console.warn(e) });
+  let chunks = 0;
+  const enc = new AudioEncoder({ output: (c, meta) => { chunks++; muxer.addAudioChunk(c, meta); }, error: e => console.warn(e) });
   enc.configure({ codec: 'mp4a.40.2', sampleRate: buf.sampleRate, numberOfChannels: 2, bitrate: 160000 });
   const L = buf.getChannelData(0), R = buf.getChannelData(1), STEP = 4096;
   for (let i = 0; i < buf.length; i += STEP){
@@ -844,6 +845,7 @@ async function encodeAudio(buf, muxer){
     enc.encode(ad); ad.close();
   }
   await enc.flush(); enc.close();
+  return chunks;
 }
 async function audioOk(){
   try { return 'AudioEncoder' in window && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 44100, numberOfChannels: 2, bitrate: 160000 })).supported; }
@@ -856,15 +858,22 @@ async function exportVideo(){
   const work = document.createElement('canvas'); work.width = W; work.height = H;
   const wg = work.getContext('2d');
   const frames = Math.round(dur() * FPS);
+  // o som precisa ser liberado ainda no toque do botão (regra do iPhone)
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const actx = state.music !== 'off' && AC ? new AC() : null;
+  if (actx) actx.resume().catch(() => {});
+  const musicBuf = () => state.music === 'reel' ? reelAudio(dur()) : renderMusic(state.music, dur());
   let blob;
   try {
     if (!('VideoEncoder' in window)) throw new Error('sem VideoEncoder');
+    if (FORCE_RT) throw new Error('teste da gravação em tempo real');
     const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
     const codec = await pickCodec();
     const withMusic = state.music !== 'off' && await audioOk();
+    if (state.music !== 'off' && !withMusic) throw new Error('sem AudioEncoder: grava em tempo real com som');
     const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS },
       ...(withMusic ? { audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 44100 } } : {}), fastStart: 'in-memory' });
-    if (withMusic){ try { await encodeAudio(state.music === 'reel' ? await reelAudio(dur()) : await renderMusic(state.music, dur()), muxer); } catch (e){ console.warn('sem música:', e); } }
+    if (withMusic){ const n = await encodeAudio(await musicBuf(), muxer); if (!n) throw new Error('o som não saiu: grava em tempo real com som'); }
     const enc = new VideoEncoder({ output: (c, meta) => muxer.addVideoChunk(c, meta), error: e => { throw e; } });
     enc.configure({ codec, width: W, height: H, bitrate: 12_000_000, framerate: FPS });
     for (let i = 0; i < frames; i++){
@@ -877,9 +886,12 @@ async function exportVideo(){
     }
     await enc.flush(); muxer.finalize();
     blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+    if (actx) actx.close().catch(() => {});
   } catch (err) {
-    console.warn('WebCodecs indisponível, gravando em tempo real:', err);
-    blob = await recordRealtime(work, wg);
+    console.warn('gravando em tempo real:', err);
+    let buf = null;
+    if (actx){ try { buf = await musicBuf(); } catch (e){ console.warn('sem música:', e); } }
+    blob = await recordRealtime(work, wg, buf, actx);
   }
   bar.firstElementChild.style.width = '100%';
   window.__lastVideo = blob;
@@ -906,17 +918,24 @@ async function pickCodec(){
   }
   throw new Error('sem H.264');
 }
-function recordRealtime(work, wg){
+const FORCE_RT = location.search.includes('forcert');   // só pra teste da gravação em tempo real
+function recordRealtime(work, wg, buf, actx){
   return new Promise(res => {
     const stream = work.captureStream(FPS);
-    const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(x => MediaRecorder.isTypeSupported(x));
+    let src = null;
+    if (buf && actx){
+      const dest = actx.createMediaStreamDestination();
+      src = actx.createBufferSource(); src.buffer = buf; src.connect(dest);
+      stream.addTrack(dest.stream.getAudioTracks()[0]);
+    }
+    const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(x => MediaRecorder.isTypeSupported(x));
     const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12_000_000 });
     const parts = []; rec.ondataavailable = e => parts.push(e.data);
     rec.onstop = () => res(new Blob(parts, { type: type.split(';')[0] }));
-    const start = performance.now(); rec.start();
+    const start = performance.now(); rec.start(); if (src) src.start();
     (function tick(now){
       const t = (now - start) / 1000;
-      if (t >= dur()){ rec.stop(); return; }
+      if (t >= dur()){ rec.stop(); if (actx) actx.close().catch(() => {}); return; }
       syncVideos(t, false); renderAt(wg, t); bar.firstElementChild.style.width = (100 * t / dur()) + '%';
       requestAnimationFrame(tick);
     })(start);
