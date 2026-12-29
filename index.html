@@ -701,6 +701,18 @@ function bgMediaOf(){
   if (v){ const src = v.mode === 'seek' ? (v.el.readyState >= 2 ? v.el : null) : v.cur; if (src) return src; }
   return state.bgImg;
 }
+// cada foto vira um cartão menor com a sombra já desenhada: o celular não precisa desfocar a sombra a cada quadro
+const flyCards = new WeakMap();
+function flyCard(img){
+  let c = flyCards.get(img); if (c) return c;
+  const [iw0, ih0] = dims(img); if (!iw0 || !ih0) return null;
+  const k = Math.min(1, 680 / Math.max(iw0, ih0)), iw = Math.round(iw0 * k), ih = Math.round(ih0 * k), pad = 36;
+  const cv = document.createElement('canvas'); cv.width = iw + pad * 2; cv.height = ih + pad * 2;
+  const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high';
+  x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 24; x.shadowOffsetY = 10;
+  x.drawImage(img, pad, pad, iw, ih);
+  c = { c: cv, iw, pad }; flyCards.set(img, c); return c;
+}
 function renderCount(g, t){
   const T = baseDur(), end = S(N - 1) + 0.4;
   g.fillStyle = '#0d1a33'; g.fillRect(0, 0, W, H);
@@ -712,6 +724,7 @@ function renderCount(g, t){
   const sh = g.createLinearGradient(0, 0, 0, H);
   sh.addColorStop(0, 'rgba(8,16,40,.35)'); sh.addColorStop(0.5, 'rgba(8,16,40,.12)'); sh.addColorStop(1, 'rgba(0,0,0,.18)');
   g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  g.imageSmoothingQuality = 'medium';
   // fotos voando: nascem pequenas perto do centro e aceleram pras bordas, crescendo
   const live = [];
   for (let k = 0; k < NP(); k++){
@@ -730,9 +743,14 @@ function renderCount(g, t){
     const base = 340 * sc, ar = iw / ih;
     const w = ar >= 1 ? base * 1.18 : base * 1.18 * ar * 1.25, h = w / ar;
     g.globalAlpha = clamp(p0 / 0.06);
-    g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24 * sc; g.shadowOffsetY = 6 * sc;
-    g.drawImage(m, cx - w / 2, cy - h / 2, w, h);
-    g.shadowBlur = 0; g.shadowOffsetY = 0;
+    const card = state.videos[k] ? null : flyCard(m);
+    if (card){   // foto: sombra já pronta, desenha uma vez só (bem mais leve no celular)
+      const f = w / card.iw;
+      g.drawImage(card.c, cx - w / 2 - card.pad * f, cy - h / 2 - card.pad * f, card.c.width * f, card.c.height * f);
+    } else {     // vídeo: sombra simples, sem desfoque
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(cx - w / 2 + 3 * sc, cy - h / 2 + 8 * sc, w, h);
+      g.drawImage(m, cx - w / 2, cy - h / 2, w, h);
+    }
   }
   g.globalAlpha = 1;
   // contador de dias, ano rolando e o subtítulo
@@ -743,7 +761,7 @@ function renderCount(g, t){
   const rp = clamp((t - 0.8) / (T - 0.9 - 0.8)), roll = rp * rp * (3 - 2 * rp) * 0.5 + rp * 0.5;
   const appear = clamp(t / 0.45);
   g.globalAlpha = appear; g.textBaseline = 'alphabetic';
-  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 20;
+  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
   g.font = '210px Anton';
   const head = from.slice(0, pre), wHead = g.measureText(head).width;
   const wOld = g.measureText(from.slice(pre)).width, wNew = g.measureText(to.slice(pre)).width;
@@ -760,10 +778,10 @@ function renderCount(g, t){
   g.shadowColor = `rgba(0,0,0,${0.35 * aNew})`; g.fillStyle = `rgba(255,255,255,${aNew})`;
   if (aNew > 0.004) g.fillText(to.slice(pre), x0 + wHead, yb + (1 - roll) * dy);
   g.restore();
-  g.globalAlpha = appear; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 20; g.textAlign = 'left';
+  g.globalAlpha = appear; g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 8; g.textAlign = 'left';
   g.font = '50px Anton'; g.fillText(`${day}/365`, x0 + 8, yb - 205);
   g.font = '46px Anton'; g.fillText(tr('novoComeco'), x0 + 6, yb + 62);
-  g.shadowBlur = 0; g.globalAlpha = 1;
+  g.shadowBlur = 0; g.shadowOffsetY = 0; g.globalAlpha = 1;
 }
 function renderAt(g, tt){
   const t = Math.max(0, tt - HOOKT());
@@ -953,7 +971,7 @@ async function exportVideo(){
     for (let c = 0; c < base.numberOfChannels; c++) out.getChannelData(c).set(base.getChannelData(c), off);
     return out;   // a música começa junto com as fotos, depois da abertura
   };
-  let blob;
+  let blob, rtReason = '';
   try {
     if (!('VideoEncoder' in window)) throw new Error('sem VideoEncoder');
     if (FORCE_RT) throw new Error('teste da gravação em tempo real');
@@ -979,6 +997,7 @@ async function exportVideo(){
     if (actx) actx.close().catch(() => {});
   } catch (err) {
     console.warn('gravando em tempo real:', err);
+    rtReason = String((err && err.message) || err).slice(0, 120);
     let buf = null;
     if (actx){ try { buf = await musicBuf(); } catch (e){ console.warn('sem música:', e); } }
     blob = await recordRealtime(work, wg, buf, actx);
@@ -997,7 +1016,7 @@ async function exportVideo(){
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     }
   };
-  msg.textContent = tr('pronto');
+  msg.textContent = tr('pronto') + (rtReason ? ' [modo reserva: ' + rtReason + ']' : '');
   btn.disabled = false; still(); showResult(url);
   return blob;
 }
