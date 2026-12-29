@@ -520,7 +520,7 @@ async function syncVideos(tt, exact){
   if (state.bgVideo) list.push([state.bgVideo, 'bg']);
   list.forEach(([v, k]) => {
     if (!v) return;
-    if (k !== 'bg' && k >= NP()){ if (v.el && !v.el.paused) v.el.pause(); return; }
+    if ((k !== 'bg' && k >= NP()) || flyStill(k)){ if (v.el && !v.el.paused) v.el.pause(); return; }
     if (!activeK(k, t)){ if (v.el && !v.el.paused) v.el.pause(); return; }
     if (v.mode === 'seek'){
       const el = v.el, want = vtime(k, t, v);
@@ -686,9 +686,12 @@ const FLY_LIFE = () => Math.max(7, 6.5 * SLOT);
 // cada foto viaja até o fim do vídeo: sai rápido do centro e vai freando, então todas continuam na tela
 const flyLife = k => Math.max(3.2, baseDur() - flyStart(k) + 0.25);
 const FLY_DIRS = [-2.45, -0.62, 2.55, 0.55, -2.0, -1.05, 2.2, 0.95, -2.75, -0.3, 2.85, 1.3];   // ângulos de saída
+// no modelo contagem, os vídeos que voam entram como foto (um quadro do vídeo): o iPhone não aguenta
+// decodificar muitos vídeos ao mesmo tempo e travava; só o vídeo de fundo continua tocando
+const flyStill = k => state.model === 'count' && k !== 'bg';
 function mediaOf(k, t){
   const v = state.videos[k];
-  if (v && activeK(k, t)){
+  if (v && activeK(k, t) && !flyStill(k)){
     const src = v.mode === 'seek' ? (v.el.readyState >= 2 ? v.el : null) : v.cur;
     if (src) return src;
   }
@@ -748,7 +751,7 @@ function renderCount(g, t){
     const base = 340 * sc, ar = iw / ih;
     const w = ar >= 1 ? base * 1.18 : base * 1.18 * ar * 1.25, h = w / ar;
     g.globalAlpha = clamp(p0 / 0.06);
-    const card = state.videos[k] ? null : flyCard(m);
+    const card = flyCard(m);
     if (card){   // foto: sombra já pronta, desenha uma vez só (bem mais leve no celular)
       const f = w / card.iw;
       g.drawImage(card.c, cx - w / 2 - card.pad * f, cy - h / 2 - card.pad * f, card.c.width * f, card.c.height * f);
