@@ -232,7 +232,8 @@
 
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-               "mp4-muxer": "https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs" } }
+               "mp4-muxer": "https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs",
+               "mp4box": "https://cdn.jsdelivr.net/npm/mp4box@0.5.3/+esm" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -982,7 +983,8 @@ async function exportVideo(){
       const fly = []; for (let k = 0; k < NP(); k++) if (state.videos[k] && state.videos[k].mode === 'seek') fly.push(state.videos[k]);
       for (let i = 0; i < fly.length; i++){
         msg.textContent = tr('prepVideo', { i: i + 1, n: fly.length });
-        try { await captureFrames(fly[i], { limit: 3, rate: 1, size: 360 }); } catch (e){ console.warn('vídeo ficou como foto:', e); }
+        try { await decodeFrames(fly[i], { limit: 4, size: 480 }); }
+        catch (e){ console.warn('leitura direta falhou, tocando o vídeo:', e); try { await captureFrames(fly[i], { limit: 3, rate: 1, size: 360 }); } catch (e2){ console.warn('vídeo ficou como foto:', e2); } }
       }
       msg.textContent = tr('gerando');
     }
@@ -1139,6 +1141,65 @@ async function loadMedia(file, max = 1000){
   await seekTo(v, Math.min(0.1, (v.duration || 1) / 2));
   const img = await shrink(v, v.videoWidth || 720, v.videoHeight || 1280); img.__video = true;
   return { img, video: { el: v, url, mode: 'seek', fails: 0, duration: isFinite(v.duration) && v.duration > 0 ? v.duration : 1, frames: null, cache: new Map(), cur: null, want: -1 } };
+}
+// lê os quadros direto do arquivo com o decodificador do aparelho: não toca o vídeo, não pula quadro, nada aparece na tela
+async function decodeFrames(vid, opt = {}){
+  if (!('VideoDecoder' in window)) throw new Error('sem VideoDecoder');
+  const LIM = opt.limit || 4, SIZE = opt.size || 480;
+  const MP4Box = await import('mp4box');
+  const data = await (await fetch(vid.url)).arrayBuffer(); data.fileStart = 0;
+  const file = MP4Box.createFile();
+  const info = await new Promise((ok, bad) => { file.onReady = ok; file.onError = bad; file.appendBuffer(data); file.flush(); setTimeout(() => bad(new Error('mp4 não abriu')), 8000); });
+  const tr = info.videoTracks && info.videoTracks[0]; if (!tr) throw new Error('sem trilha de vídeo');
+  const trak = file.getTrackById(tr.id); let desc = null;
+  for (const e of trak.mdia.minf.stbl.stsd.entries){
+    const box = e.avcC || e.hvcC || e.vpcC || e.av1C;
+    if (box){ const st = new MP4Box.DataStream(undefined, 0, MP4Box.DataStream.BIG_ENDIAN); box.write(st); desc = new Uint8Array(st.buffer, 8); break; }
+  }
+  const cfg = { codec: tr.codec, codedWidth: tr.video.width, codedHeight: tr.video.height, ...(desc ? { description: desc } : {}) };
+  if (!(await VideoDecoder.isConfigSupported(cfg)).supported) throw new Error('codec ' + tr.codec);
+  // giro do vídeo (os do iPhone em pé vêm deitados com uma marcação de giro)
+  const mx = tr.matrix || [65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824];
+  const rot = ((Math.round(Math.atan2(mx[1], mx[0]) * 180 / Math.PI) % 360) + 360) % 360;
+  const fw = tr.video.width, fh = tr.video.height, sw = rot % 180 ? fh : fw, sh = rot % 180 ? fw : fh;
+  const k = Math.min(1, SIZE / Math.max(sw, sh));
+  const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const total = Math.max(1, Math.round(Math.min(LIM, tr.duration / tr.timescale || LIM) * VFPS));
+  const shots = new Array(total).fill(null); let lastShot = null, base = 0;
+  const dec = new VideoDecoder({
+    output: f => {
+      const t = f.timestamp / 1e6 - base, i = Math.round(t * VFPS);
+      if (i >= 0 && i < total && !shots[i]){
+        g.save(); g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180);
+        const dw = (rot % 180 ? c.height : c.width), dh = (rot % 180 ? c.width : c.height);
+        g.drawImage(f, -dw / 2, -dh / 2, dw, dh); g.restore();
+        shots[i] = lastShot = new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+      }
+      f.close();
+    },
+    error: e => console.warn(e)
+  });
+  dec.configure(cfg);
+  const samples = await new Promise(ok => {
+    const out = []; const until = (LIM + 0.6) * tr.timescale;
+    file.onSamples = (id, u, list) => { for (const sm of list){ out.push(sm); } if (!list.length || list[list.length - 1].dts > until || out.length >= tr.nb_samples) ok(out); };
+    file.setExtractionOptions(tr.id, null, { nbSamples: 60 }); file.start();
+    setTimeout(() => ok(out), 6000);
+  });
+  base = samples.length ? Math.min(...samples.slice(0, 30).map(sm => sm.cts / sm.timescale)) : 0;
+  for (const sm of samples){
+    if (sm.dts > (LIM + 0.6) * sm.timescale) break;
+    dec.decode(new EncodedVideoChunk({ type: sm.is_sync ? 'key' : 'delta', timestamp: Math.round(1e6 * sm.cts / sm.timescale), duration: Math.round(1e6 * sm.duration / sm.timescale), data: sm.data }));
+    if (dec.decodeQueueSize > 12) await new Promise(r => setTimeout(r, 0));
+  }
+  await dec.flush(); dec.close(); file.stop && file.stop();
+  // quadros que faltarem repetem o anterior
+  let prev = null; for (let i = 0; i < total; i++){ if (shots[i]) prev = shots[i]; else shots[i] = prev; }
+  const first = shots.find(Boolean); if (!first) throw new Error('nenhum quadro');
+  for (let i = 0; i < total; i++) if (!shots[i]) shots[i] = first;
+  const blobs = await Promise.all(shots);
+  vid.frames = blobs; vid.duration = blobs.length / VFPS; vid.mode = 'frames'; vid.want = -1; vid.cache = new Map();
 }
 // plano B: toca o vídeo escondido (em meia velocidade) e guarda quadros pequenos
 async function captureFrames(vid, opt = {}){
@@ -1416,7 +1477,7 @@ if (params.get('extra') === 'on'){
   for (let i = N; i < NMAX; i++){ const b = await (await fetch(`teste/${String(i - N + 1).padStart(2,'0')}.jpg`)).blob(); setMedia(i, await loadMedia(b)); }
 }
 if (params.has('bgvideo')){ const b = await (await fetch('teste/video.mp4')).blob(); setBg(await loadMedia(new File([b], 'video.mp4', { type: 'video/mp4' }))); }
-if (params.has('video')){ const b = await (await fetch('teste/video.mp4')).blob(); setMedia(5, await loadMedia(new File([b], 'video.mp4', { type: 'video/mp4' }))); }
+if (params.has('video')){ const b = await (await fetch('teste/' + (params.get('vfile') || 'video.mp4'))).blob(); setMedia(5, await loadMedia(new File([b], 'video.mp4', { type: 'video/mp4' }))); }
 renderGrid(); rebuild(); still();
 applyLang(LANG);
 window.__recap = { renderAt, exportVideo, dur, state, refresh };
