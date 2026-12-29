@@ -715,7 +715,12 @@ function renderCount(g, t){
   // fundo: a 1ª foto ou vídeo ocupa a tela toda (foto ganha um zoom bem lento)
   g.imageSmoothingQuality = 'high';
   const bgm = bgMediaOf();
-  if (bgm) drawCover(g, bgm, 0, 0, W, H, state.bgVideo ? 1 : 1 + 0.1 * t / T);
+  if (bgm){
+    drawCover(g, bgm, 0, 0, W, H, state.bgVideo ? 1 : 1 + 0.1 * t / T);
+    if (state.bgVideo && state.bgVideo.hdr && bgm !== state.bgImg){   // vídeo HDR de fundo: mais contraste e cor
+      g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.55; drawCover(g, bgm, 0, 0, W, H, 1); g.restore();
+    }
+  }
   else { const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0b1a3a'); sky.addColorStop(0.6, '#24508f'); sky.addColorStop(1, '#8fb3d9'); g.fillStyle = sky; g.fillRect(0, 0, W, H); }
   const sh = g.createLinearGradient(0, 0, 0, H);
   sh.addColorStop(0, 'rgba(8,16,40,.35)'); sh.addColorStop(0.5, 'rgba(8,16,40,.12)'); sh.addColorStop(1, 'rgba(0,0,0,.18)');
@@ -1141,8 +1146,9 @@ async function loadMedia(file, max = 1000){
   await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = bad; setTimeout(ok, 8000); v.load(); });
   // capa: um quadro do começo do vídeo
   await seekTo(v, Math.min(0.1, (v.duration || 1) / 2));
-  const img = await shrink(v, v.videoWidth || 720, v.videoHeight || 1280); img.__video = true;
-  return { img, video: { el: v, url, file, mode: 'seek', fails: 0, duration: isFinite(v.duration) && v.duration > 0 ? v.duration : 1, frames: null, cache: new Map(), cur: null, want: -1 } };
+  const hdr = await isHdrVideo(file);
+  const img = await shrink(v, v.videoWidth || 720, v.videoHeight || 1280, 1000, hdr ? VIVID_HDR : null); img.__video = true;
+  return { img, video: { el: v, url, file, hdr, mode: 'seek', fails: 0, duration: isFinite(v.duration) && v.duration > 0 ? v.duration : 1, frames: null, cache: new Map(), cur: null, want: -1 } };
 }
 // lê os quadros direto do arquivo com o decodificador do aparelho: não toca o vídeo, não pula quadro, nada aparece na tela
 async function decodeFrames(vid, opt = {}){
@@ -1183,7 +1189,7 @@ async function decodeFrames(vid, opt = {}){
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
   const FPS = opt.fps || VFPS;
   const total = Math.max(1, Math.round(Math.min(LIM, tr.duration / tr.timescale || LIM) * FPS));
-  const shots = new Array(total).fill(null); let lastShot = null, base = 0;
+  const shots = new Array(total).fill(null); let lastShot = null, base = 0, hdrLook = null;
   const dec = new VideoDecoder({
     output: f => {
       const t = f.timestamp / 1e6 - base, i = Math.round(t * FPS);
@@ -1191,6 +1197,8 @@ async function decodeFrames(vid, opt = {}){
         g.save(); g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180);
         const dw = (rot % 180 ? c.height : c.width), dh = (rot % 180 ? c.width : c.height);
         g.drawImage(f, -dw / 2, -dh / 2, dw, dh); g.restore();
+        if (hdrLook === null){ const cs = f.colorSpace || {}; hdrLook = (vid.hdr || ['hlg', 'pq'].includes(cs.transfer) || cs.primaries === 'bt2020') ? VIVID_HDR : false; }
+        if (hdrLook) vivid(c, hdrLook);
         shots[i] = lastShot = new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
       }
       f.close();
@@ -1236,7 +1244,7 @@ async function captureFrames(vid, opt = {}){
       const grab = () => {
         const tNow = v.currentTime;
         if (v.readyState >= 2 && tNow + 1e-3 >= next){
-          g.drawImage(v, 0, 0, c.width, c.height);
+          g.drawImage(v, 0, 0, c.width, c.height); if (vid.hdr) vivid(c, VIVID_HDR);
           frames.push({ idx: Math.round(tNow * VFPS), blob: new Promise(r => c.toBlob(r, 'image/jpeg', 0.75)) });
           next = (Math.floor(tNow * VFPS) + 1) / VFPS;
         }
@@ -1315,10 +1323,44 @@ function setMedia(i, m){
 }
 // guarda cada foto como uma imagem pequena (JPEG de até 1000 px), e não como canvas:
 // o Safari do iPhone tem pouca memória pra canvas e apaga alguns sem avisar quando passa do limite
-async function shrink(src, w, h, max = 1000){
+// devolve força às cores de fotos e vídeos HDR do iPhone, que no navegador saem lavados/acinzentados
+function vivid(c, o = {}){
+  const con = o.contrast || 1.1, sat = o.sat || 1.2, gam = o.gamma || 1;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  let d; try { d = x.getImageData(0, 0, c.width, c.height); } catch (e){ return; }
+  const lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++){ const v = Math.pow(i / 255, gam); lut[i] = Math.round(((v - 0.5) * con + 0.5) * 255); }
+  const p = d.data;
+  for (let i = 0; i < p.length; i += 4){
+    let r = lut[p[i]], g = lut[p[i + 1]], b = lut[p[i + 2]];
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    p[i] = l + (r - l) * sat; p[i + 1] = l + (g - l) * sat; p[i + 2] = l + (b - l) * sat;
+  }
+  x.putImageData(d, 0, 0);
+}
+const VIVID_PHOTO = { contrast: 1.08, sat: 1.18 }, VIVID_HDR = { contrast: 1.2, sat: 1.35, gamma: 1.12 };
+const isHeic = f => /heic|heif/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
+// vídeo HDR do iPhone? (Dolby Vision, HLG ou PQ): lê só o índice do arquivo
+async function isHdrVideo(src){
+  try {
+    const MP4Box = await import('mp4box'); const file = MP4Box.createFile();
+    let info = null, pos = 0, n = 0; file.onReady = i => { info = i; };
+    while (!info && pos < src.size && n++ < 60){ const buf = await src.slice(pos, pos + (1 << 20)).arrayBuffer(); buf.fileStart = pos; pos = file.appendBuffer(buf); }
+    const tr = info && info.videoTracks[0]; if (!tr) return false;
+    for (const e of file.getTrackById(tr.id).mdia.minf.stbl.stsd.entries){
+      if (/^dv/.test(e.type)) return true;
+      const colr = e.colr || (e.boxes || []).find(b => b.type === 'colr');
+      if (colr && [16, 18].includes(colr.transfer_characteristics)) return true;
+      if (colr && colr.colour_primaries === 9) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+async function shrink(src, w, h, max = 1000, look = null){
   const k = Math.min(1, max / Math.max(w, h));
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  if (look) vivid(c, look);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
   c.width = c.height = 0;                          // libera a memória do canvas na hora
   const url = URL.createObjectURL(blob);
@@ -1328,7 +1370,7 @@ async function shrink(src, w, h, max = 1000){
 async function loadImage(file, max = 1000){
   const url = URL.createObjectURL(file);
   const big = new Image(); big.src = url; await big.decode();
-  const img = await shrink(big, big.naturalWidth, big.naturalHeight, max);
+  const img = await shrink(big, big.naturalWidth, big.naturalHeight, max, isHeic(file) ? VIVID_PHOTO : null);
   big.src = ''; URL.revokeObjectURL(url);
   return img;
 }
