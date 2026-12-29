@@ -138,18 +138,6 @@
     <div class="box">
       <h2 data-t="s2">2. edições</h2>
       <div class="opts">
-        <label class="row" style="grid-column:1/-1"><span data-t="lHook">frase de abertura (gancho)</span>
-          <select id="hook">
-            <option value="h1" data-t="hk1">x</option>
-            <option value="h2" data-t="hk2">x</option>
-            <option value="h3" data-t="hk3">x</option>
-            <option value="h4" data-t="hk4">x</option>
-            <option value="h5" data-t="hk5">x</option>
-            <option value="free" data-t="hkFree">escrever a minha</option>
-            <option value="off" data-t="hkOff">sem frase</option>
-          </select>
-          <input type="text" id="hookText" maxlength="48" hidden>
-        </label>
         <label class="row pol" style="grid-column:1/-1"><span data-t="lTitle">título</span>
           <input type="text" id="title" value="meu 2026:" maxlength="28">
         </label>
@@ -274,7 +262,7 @@ const I18N = {"h1": {"pt": "recap do ano", "en": "year recap", "es": "resumen de
 let LANG = (() => { try { const v = localStorage.getItem('recapLang'); if (v) return v; } catch(e){}
   const n = (navigator.language || 'pt').slice(0,2); return n === 'es' ? 'es' : n === 'en' ? 'en' : 'pt'; })();
 const tr = (k, vars) => { let x = (I18N[k] && I18N[k][LANG]) || k; if (vars) for (const v in vars) x = x.replace('{'+v+'}', vars[v]); return x; };
-const state = { model: 'polaroid', extra: false, hook: 'h1', hookText: '', bgImg: null, bgVideo: null, photos: Array(NMAX).fill(null), labels: Array(NMAX).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', music: 'soft', custom: Array(NMAX).fill(''), videos: Array(NMAX).fill(null), place: 'off', geo: Array(NMAX).fill(null), cities: Array(NMAX).fill('') };
+const state = { model: 'polaroid', extra: false, hook: 'off', hookText: '', bgImg: null, bgVideo: null, photos: Array(NMAX).fill(null), labels: Array(NMAX).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', music: 'soft', custom: Array(NMAX).fill(''), videos: Array(NMAX).fill(null), place: 'off', geo: Array(NMAX).fill(null), cities: Array(NMAX).fill('') };
 
 // ---------- utilidades ----------
 const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x));
@@ -1368,8 +1356,6 @@ document.getElementById('model').onchange = e => {
   document.getElementById('modelNote').hidden = state.model !== 'count';
   renderGrid(); if (!playing) still();
 };
-document.getElementById('hook').onchange = e => { state.hook = e.target.value; const f = document.getElementById('hookText'); f.hidden = state.hook !== 'free'; if (!f.hidden) f.focus(); if (!playing) still(); };
-document.getElementById('hookText').oninput = e => { state.hookText = e.target.value; if (!playing) still(); };
 document.getElementById('music').onchange = e => { state.music = e.target.value; };
 document.getElementById('labels').onchange = e => { state.labelMode = e.target.value; renderGrid(); refresh(); };
 document.getElementById('place').onchange = async e => {
@@ -1421,7 +1407,7 @@ if (params.has('teste')){
 }
 if (params.get('stickers')) state.stickers = params.get('stickers');
 if (params.get('music')) state.music = params.get('music');
-if (params.get('hook')){ state.hook = params.get('hook'); document.getElementById('hook').value = state.hook; }
+if (params.get('hook')) state.hook = params.get('hook');
 if (params.get('model')){ state.model = params.get('model'); document.getElementById('model').value = state.model; document.querySelectorAll('.modelBtn[data-model]').forEach(b => b.classList.toggle('on', b.dataset.model === state.model)); document.body.classList.toggle('count', state.model === 'count'); syncReelOption(!params.get('music')); }
 if (params.get('place') === 'on'){ state.place = 'on'; state.cities = ['Atlanta','Blowing Rock','São Luís','Township of Very Long City Name Here','','Boone','Grajaú','','Nova Iorque','Hickory','','Asheville']; document.getElementById('place').value = 'on'; }
 if (params.get('slot')) SLOT = Number(params.get('slot'));
