@@ -69,6 +69,11 @@
   .extraBtn { padding:9px 10px; }
   body:not(.shots) .shotsOnly { display:none !important; }
   body:not(.motion) .somMot, body.motion .somPol { display:none !important; }
+  .pileOnly, .pileOnlyRow { display:none !important; } body.pile .pileOnly { display:grid !important; } body.pile .pileOnlyRow { display:flex !important; }
+  body.pile .bgPick.countOnly { display:grid !important; }
+  body.pile label:has(#stickers), body.pile label:has(#after), body.pile label:has(#finale), body.pile label:has(#bg), body.pile label:has(#finText), body.pile label:has(#title) { display:none !important; }
+  body.pile .somMot, body.pile .somPol { display:none !important; }
+  body.fmt43 .preview { aspect-ratio:4/3; max-width:480px; } body.fmt43 .resultado video { aspect-ratio:4/3; max-width:100%; }
   body.motion label:has(#stickers), body.motion label:has(#after), body.motion label:has(#finale), body.motion label:has(#bg), body.motion label:has(#finText) { display:none !important; }
   body.shots #extraPick { grid-template-columns:repeat(3, 1fr); gap:8px; } body.shots #extraPick small { font-size:11px; }
   .extraBtn b { font-size:14px; }
@@ -142,6 +147,11 @@
         <button type="button" class="modelBtn" data-model="polaroid"><span class="mIco">🖼️</span><b data-t="oModPol">polaroids 3D</b><small data-t="dModPol">fotos em polaroids girando em 3D</small></button>
         <button type="button" class="modelBtn" data-model="shots"><span class="mIco">🎬</span><b data-t="mShots">shots de câmera</b><small data-t="dModShots">contagem + cortes rápidos na batida</small></button>
         <button type="button" class="modelBtn" data-model="motion"><span class="mIco">🎞️</span><b data-t="mMotion">stop motion</b><small data-t="dModMotion">tela cheia, um por vez, leve</small></button>
+        <button type="button" class="modelBtn" data-model="pile"><span class="mIco">🗂️</span><b data-t="mPile">pilha de polaroids</b><small data-t="dModPile">uma voa e revela a próxima</small></button>
+      </div>
+      <div class="modelPick pileOnly" id="fmtPick">
+        <button type="button" class="modelBtn fmtBtn on" data-fmt="916"><b data-t="fmt916">em pé (9:16)</b><small data-t="dFmt916">pro Reels e Stories</small></button>
+        <button type="button" class="modelBtn fmtBtn" data-fmt="43"><b data-t="fmt43">deitado (4:3)</b><small data-t="dFmt43">pro feed, igual ao original</small></button>
       </div>
       <div class="modelPick countOnly" id="extraPick">
         <button type="button" class="modelBtn extraBtn on" data-extra="12"><b data-t="oX12">12 fotos ou vídeos</b><small data-t="dX12">uma por mês</small></button>
@@ -175,6 +185,12 @@
       <div class="opts">
         <label class="row pol" style="grid-column:1/-1"><span data-t="lTitle">título</span>
           <input type="text" id="title" value="meu 2026:" maxlength="28">
+        </label>
+        <label class="row pileOnlyRow"><span data-t="lPileA">frase de cima / esquerda</span>
+          <input type="text" id="pileA" maxlength="30">
+        </label>
+        <label class="row pileOnlyRow"><span data-t="lPileB">frase de baixo / direita</span>
+          <input type="text" id="pileB" maxlength="30">
         </label>
         <label class="row pol"><span data-t="lLabels">legenda das fotos</span>
           <select id="labels">
@@ -293,6 +309,8 @@ import * as THREE from 'three';
 const EXEMPLO = '';
 const W = 1080, H = 1920, FPS = 30, N = 12, NMAX = 37;
 // quantas fotos entram no vídeo: 24 só no modelo contagem com a opção ligada
+const OW = () => state.pile && state.fmt === '43' ? 1440 : W;   // tamanho do vídeo (só a pilha tem 4:3)
+const OH = () => state.pile && state.fmt === '43' ? 1080 : H;
 const capN = () => state.model === 'count' ? (state.shots ? 37 : 24) : N;      // máximo do modelo
 const NP = () => state.model === 'count' ? Math.min(state.extra || N, capN()) : N;
 const INTRO = 0.7;
@@ -300,7 +318,9 @@ const HOOK_IN = 1.3, HOOK_OUT = 0.25;
 const OUTRO = () => state.motion ? 0.05 : (state.finale && state.model !== 'count') ? 2.8 : 1.3;   // o final do álbum novo precisa de mais tempo
 let SLOT = 1.0;                                 // segundos de cada foto (a pessoa escolhe)
 const MI = () => state.motion ? 1.4 : 0;          // abertura embaçada do stop motion
-const baseDur = () => INTRO + MI() + N * SLOT + OUTRO();
+const PSL = () => SLOT * 0.7;                    // pilha: tempo de cada polaroid no topo
+const PFLY = 0.32;                                // pilha: tempo do voo
+const baseDur = () => state.pile ? N * PSL() + 0.5 : INTRO + MI() + N * SLOT + OUTRO();
 const HOOKT = () => (state.hook === 'off' || (state.hook === 'free' && !(state.hookText || '').trim())) ? 0 : HOOK_IN + HOOK_OUT;   // a abertura vem antes das fotos
 const dur = () => HOOKT() + baseDur();
 const hasNext = k => k < N - 1 || state.finale; // a foto tem alguém depois dela?
@@ -310,11 +330,11 @@ const MONTHS = {
   en: ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],
   es: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
 };
-const I18N = {"h1": {"pt": "recap do ano", "en": "year recap", "es": "resumen del año"}, "sub": {"pt": "escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis", "en": "pick 12 photos or videos and download a video ready for Reels, free", "es": "elige 12 fotos o videos y descarga un video listo para Reels, gratis"}, "s1": {"pt": "1. escolha o modelo e as fotos", "en": "1. pick the style and your photos", "es": "1. elige el modelo y las fotos"}, "pickAll": {"pt": "escolher as {n} fotos ou vídeos", "en": "pick your {n} photos or videos", "es": "elegir las {n} fotos o videos"}, "s2": {"pt": "2. edições", "en": "2. edits", "es": "2. ediciones"}, "lTitle": {"pt": "título", "en": "title", "es": "título"}, "lLabels": {"pt": "legenda das fotos", "en": "photo captions", "es": "texto de las fotos"}, "oPt": {"pt": "meses (jan, fev…)", "en": "months in Portuguese (jan, fev…)", "es": "meses en portugués (jan, fev…)"}, "oEn": {"pt": "meses em inglês (jan, feb…)", "en": "months (jan, feb…)", "es": "meses en inglés (jan, feb…)"}, "oEs": {"pt": "meses em espanhol (ene, feb…)", "en": "months in Spanish (ene, feb…)", "es": "meses (ene, feb…)"}, "oNum": {"pt": "números (01, 02…)", "en": "numbers (01, 02…)", "es": "números (01, 02…)"}, "oFree": {"pt": "escrever eu mesmo", "en": "write my own", "es": "escribir yo mismo"}, "lStickers": {"pt": "figurinhas nas laterais", "en": "stickers on the sides", "es": "stickers a los lados"}, "oStOff": {"pt": "sem figurinhas", "en": "no stickers", "es": "sin stickers"}, "oStAuto": {"pt": "discretas, uma dupla por mês", "en": "subtle, a pair per month", "es": "discretos, un par por mes"}, "oStCustom": {"pt": "escolher eu mesmo (emoji em cada foto)", "en": "choose my own (emoji on each photo)", "es": "elegir yo mismo (emoji en cada foto)"}, "lAfter": {"pt": "depois de aparecer, cada foto…", "en": "after showing up, each photo…", "es": "después de aparecer, cada foto…"}, "oBack": {"pt": "vai pro fundo, diminuindo pros lados", "en": "moves to the back, shrinking to the sides", "es": "va al fondo, achicándose hacia los lados"}, "oStack": {"pt": "volta pra fileira de baixo", "en": "goes back to the bottom row", "es": "vuelve a la fila de abajo"}, "lFinale": {"pt": "final do vídeo", "en": "video ending", "es": "final del video"}, "oFinOn": {"pt": "álbum novo carregando", "en": "new album loading", "es": "álbum nuevo cargando"}, "oFinOff": {"pt": "sem final", "en": "no ending", "es": "sin final"}, "lFinText": {"pt": "texto do final (ano novo)", "en": "ending text (new year)", "es": "texto del final (año nuevo)"}, "lSlot": {"pt": "tempo de cada foto", "en": "time per photo", "es": "tiempo de cada foto"}, "oS1": {"pt": "1 segundo (vídeo de 14 s)", "en": "1 second (14 s video)", "es": "1 segundo (video de 14 s)"}, "oS15": {"pt": "1,5 segundo (vídeo de 20 s)", "en": "1.5 seconds (20 s video)", "es": "1,5 segundos (video de 20 s)"}, "oS2": {"pt": "2 segundos (vídeo de 26 s)", "en": "2 seconds (26 s video)", "es": "2 segundos (video de 26 s)"}, "lBg": {"pt": "fundo", "en": "background", "es": "fondo"}, "oPhoto": {"pt": "a própria foto, desfocada", "en": "the photo itself, blurred", "es": "la misma foto, desenfocada"}, "oSky": {"pt": "céu azul", "en": "blue sky", "es": "cielo azul"}, "oNight": {"pt": "noite", "en": "night", "es": "noche"}, "oCream": {"pt": "creme", "en": "cream", "es": "crema"}, "s3": {"pt": "3. gerar vídeo", "en": "3. make the video", "es": "3. crear el video"}, "export": {"pt": "gerar vídeo", "en": "make video", "es": "crear video"}, "s4": {"pt": "4. resultado", "en": "4. result", "es": "4. resultado"}, "s5": {"pt": "5. baixar o vídeo", "en": "5. download the video", "es": "5. descargar el video"}, "baixar": {"pt": "baixar vídeo", "en": "download video", "es": "descargar video"}, "som": {"pt": "som sugerido para o modelo polaroid:", "en": "suggested sound for the polaroid style:", "es": "sonido sugerido para el modelo polaroid:"}, "wait": {"pt": "aguarde, carregando suas fotos", "en": "please wait, loading your photos", "es": "espera, cargando tus fotos"}, "exemplo": {"pt": "veja como fica", "en": "see how it looks", "es": "mira cómo queda"}, "footer": {"pt": "template criado por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · as fotos não saem do seu celular", "en": "template by <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · your photos never leave your phone", "es": "plantilla creada por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · las fotos no salen de tu celular"}, "gerando": {"pt": "gerando o vídeo…", "en": "making the video…", "es": "creando el video…"}, "pronto": {"pt": "pronto! veja o resultado abaixo.", "en": "done! see the result below.", "es": "¡listo! mira el resultado abajo."}, "carregandoN": {"pt": "carregando {i} de {n}…", "en": "loading {i} of {n}…", "es": "cargando {i} de {n}…"}, "carregando": {"pt": "carregando…", "en": "loading…", "es": "cargando…"}, "errVarias": {"pt": "não consegui abrir uma das fotos. tente de novo ou troque essa foto.", "en": "couldn't open one of the photos. try again or swap that photo.", "es": "no pude abrir una de las fotos. intenta de nuevo o cambia esa foto."}, "errUma": {"pt": "não consegui abrir essa foto. tente outra.", "en": "couldn't open this photo. try another one.", "es": "no pude abrir esa foto. prueba otra."}, "titleDef": {"pt": "meu 2026:", "en": "my 2026:", "es": "mi 2026:"}, "docTitle": {"pt": "recap do ano: 12 fotos em vídeo", "en": "year recap: 12 photos into a video", "es": "resumen del año: 12 fotos en video"}, "lMusic": {"pt": "música de fundo", "en": "background music", "es": "música de fondo"}, "oSoft": {"pt": "trilha suave (feita pra esse vídeo)", "en": "soft track (made for this video)", "es": "pista suave (hecha para este video)"}, "oUp": {"pt": "trilha animada (feita pra esse vídeo)", "en": "upbeat track (made for this video)", "es": "pista animada (hecha para este video)"}, "oMOff": {"pt": "sem música", "en": "no music", "es": "sin música"}, "montando": {"pt": "montando a prévia…", "en": "building the preview…", "es": "armando la vista previa…"}, "prepVideo": {"pt": "preparando o vídeo {i} de {n}… (alguns segundos)", "en": "preparing video {i} of {n}… (a few seconds)", "es": "preparando el video {i} de {n}… (unos segundos)"}, "lPlace": {"pt": "cidade embaixo do mês", "en": "city under the month", "es": "ciudad debajo del mes"}, "oPlOff": {"pt": "não mostrar", "en": "don't show", "es": "no mostrar"}, "oPlOn": {"pt": "mostrar (descobre pela localização da foto)", "en": "show (found from the photo's location)", "es": "mostrar (se descubre por la ubicación de la foto)"}, "placeNote": {"pt": "só as coordenadas vão pra um serviço gratuito que devolve o nome da cidade; as fotos não saem do celular. dá pra corrigir ou escrever a cidade embaixo de cada foto.", "en": "only the coordinates go to a free service that returns the city name; your photos never leave your phone. you can fix or type the city under each photo.", "es": "solo las coordenadas van a un servicio gratuito que devuelve el nombre de la ciudad; las fotos no salen de tu celular. puedes corregir o escribir la ciudad debajo de cada foto."}, "cityPh": {"pt": "cidade", "en": "city", "es": "ciudad"}, "buscandoCidades": {"pt": "descobrindo as cidades…", "en": "finding the cities…", "es": "buscando las ciudades…"}, "lModel": {"pt": "modelo do vídeo", "en": "video style", "es": "modelo del video"}, "oModPol": {"pt": "polaroids 3D", "en": "3D polaroids", "es": "polaroids 3D"}, "oModCount": {"pt": "contagem 2026 → 2027 (fotos voando)", "en": "countdown 2026 → 2027 (flying photos)", "es": "cuenta 2026 → 2027 (fotos volando)"}, "modelNote": {"pt": "escolha um fundo e as fotos ou vídeos que voam do centro pras bordas. dá pra escolher tudo de uma vez ou tocar em cada quadrado.", "en": "pick a background and the photos or videos that fly from the center to the edges. pick them all at once or tap each square.", "es": "elige un fondo y las fotos o videos que vuelan del centro hacia los bordes. puedes elegir todo de una vez o tocar cada cuadrado."}, "fundo": {"pt": "fundo", "en": "background", "es": "fondo"}, "novoComeco": {"pt": "UM NOVO COMEÇO", "en": "A NEW BEGINNING", "es": "UN NUEVO COMIENZO"}, "oReel": {"pt": "áudio \"2026 wrapped\" (de @official.david_farel)", "en": "\"2026 wrapped\" audio (by @official.david_farel)", "es": "audio \"2026 wrapped\" (de @official.david_farel)"}, "bgTitle": {"pt": "fundo do vídeo", "en": "video background", "es": "fondo del video"}, "bgHint": {"pt": "uma foto ou vídeo que fica atrás de tudo (fica melhor um vídeo seu andando ou de paisagem)", "en": "a photo or video behind everything (a video of you walking or a landscape works best)", "es": "una foto o video detrás de todo (queda mejor un video tuyo caminando o de paisaje)"}, "pickMore": {"pt": "escolher as outras {n}", "en": "pick the other {n}", "es": "elegir las otras {n}"}, "lExtra": {"pt": "quantas fotos voando", "en": "how many flying photos", "es": "cuántas fotos volando"}, "oX12": {"pt": "12 fotos ou vídeos", "en": "12 photos or videos", "es": "12 fotos o videos"}, "oX24": {"pt": "24 fotos (mais 12)", "en": "24 photos (12 more)", "es": "24 fotos (12 más)"}, "mover": {"pt": "↔ mover fotos", "en": "↔ move photos", "es": "↔ mover fotos"}, "moverOk": {"pt": "✓ pronto", "en": "✓ done", "es": "✓ listo"}, "moverHint": {"pt": "toque na foto e depois no lugar onde ela deve ficar", "en": "tap a photo, then the spot where it should go", "es": "toca la foto y luego el lugar donde debe quedar"}, "mCount": {"pt": "contagem 2026 → 2027", "en": "countdown 2026 → 2027", "es": "cuenta 2026 → 2027"}, "dModPol": {"pt": "fotos em polaroids girando em 3D", "en": "photos in 3D spinning polaroids", "es": "fotos en polaroids girando en 3D"}, "dModCount": {"pt": "fotos voando sobre um fundo seu", "en": "photos flying over your own background", "es": "fotos volando sobre un fondo tuyo"}, "lHook": {"pt": "frase de abertura (gancho)", "en": "opening line (hook)", "es": "frase de apertura (gancho)"}, "hk1": {"pt": "2026 em {s} segundos", "en": "2026 in {s} seconds", "es": "2026 en {s} segundos"}, "hk2": {"pt": "eu não sabia que 2026 seria assim", "en": "i didn't know 2026 would be like this", "es": "no sabía que 2026 sería así"}, "hk3": {"pt": "1 foto por mês. sem filtro.", "en": "1 photo a month. no filter.", "es": "1 foto por mes. sin filtro."}, "hk4": {"pt": "o ano que mudou tudo", "en": "the year that changed everything", "es": "el año que lo cambió todo"}, "hk5": {"pt": "se 2026 fosse um filme", "en": "if 2026 were a movie", "es": "si 2026 fuera una película"}, "hkFree": {"pt": "escrever a minha", "en": "write my own", "es": "escribir la mía"}, "hkOff": {"pt": "sem frase", "en": "no opening line", "es": "sin frase"}, "dX12": {"pt": "uma por mês", "en": "one per month", "es": "una por mes"}, "bX24": {"pt": "24 fotos ou vídeos", "en": "24 photos or videos", "es": "24 fotos o videos"}, "dX24": {"pt": "duas por mês, mais fotos voando", "en": "two per month, more flying photos", "es": "dos por mes, más fotos volando"}, "iosHint": {"pt": "no iPhone, depois de tocar em ✓ a galeria pode ficar parada um tempo: o próprio iPhone baixa do iCloud e converte cada foto e vídeo antes de entregar pro site. pra ser bem mais rápido: antes do ✓, toque em ••• (canto de baixo) e escolha o formato \"Atual\" (Current), assim ele não converte nada. ajuda também: Wi-Fi, poucos vídeos e curtos, e escolher em duas vezes (12 + 12).", "en": "on iPhone, after tapping ✓ the gallery may freeze for a while: the iPhone itself downloads from iCloud and converts each photo and video before handing them to the site. to make it much faster: before ✓, tap ••• (bottom corner) and pick the \"Current\" format, so nothing gets converted. also helps: Wi-Fi, few short videos, and picking in two rounds (12 + 12).", "es": "en iPhone, después de tocar ✓ la galería puede quedarse quieta un rato: el propio iPhone descarga de iCloud y convierte cada foto y video antes de pasarlos al sitio. para que sea mucho más rápido: antes del ✓, toca ••• (esquina de abajo) y elige el formato \"Actual\" (Current), así no convierte nada. también ayuda: Wi-Fi, pocos videos cortos y elegir en dos veces (12 + 12)."}, "lColor": {"pt": "cores das fotos", "en": "photo colors", "es": "colores de las fotos"}, "oColViv": {"pt": "vivas (recomendado)", "en": "vivid (recommended)", "es": "vivos (recomendado)"}, "oColStrong": {"pt": "bem vivas", "en": "extra vivid", "es": "muy vivos"}, "oColNat": {"pt": "naturais (sem ajuste)", "en": "natural (no adjustment)", "es": "naturales (sin ajuste)"}, "lShots": {"pt": "final com cortes rápidos", "en": "fast-cut ending", "es": "final con cortes rápidos"}, "oShOff": {"pt": "não", "en": "no", "es": "no"}, "oShOn": {"pt": "sim: shots de câmera no ritmo da música", "en": "yes: camera shots on the beat", "es": "sí: tomas de cámara al ritmo de la música"}, "mShots": {"pt": "shots de câmera", "en": "camera shots", "es": "tomas de cámara"}, "dModShots": {"pt": "contagem + cortes rápidos na batida", "en": "countdown + fast cuts on the beat", "es": "cuenta + cortes rápidos al ritmo"}, "pickAgain": {"pt": "trocar todas ({n} fotos ou vídeos)", "en": "replace all ({n} photos or videos)", "es": "cambiar todas ({n} fotos o videos)"}, "bX37": {"pt": "37 fotos ou vídeos", "en": "37 photos or videos", "es": "37 fotos o videos"}, "dX37": {"pt": "um por corte, nada repete", "en": "one per cut, no repeats", "es": "uno por corte, nada se repite"}, "mMotion": {"pt": "stop motion", "en": "stop motion", "es": "stop motion"}, "dModMotion": {"pt": "tela cheia, um por vez, leve", "en": "full screen, one at a time, light", "es": "pantalla completa, uno a la vez, liviano"}, "somMot": {"pt": "som sugerido para o stop motion:", "en": "suggested sound for stop motion:", "es": "sonido sugerido para el stop motion:"}, "somMotHint": {"pt": "no Instagram, toque em \"Adicionar áudio\" e procure esse som; gere o vídeo com \"sem música\" pra não misturar", "en": "on Instagram, tap \"Add audio\" and search for this sound; make the video with \"no music\" so they don't mix", "es": "en Instagram, toca \"Agregar audio\" y busca este sonido; crea el video con \"sin música\" para que no se mezclen"}, "appTitle": {"pt": "use como app", "en": "use it as an app", "es": "úsalo como app"}, "appInstall": {"pt": "instalar", "en": "install", "es": "instalar"}, "appIos": {"pt": "toque em Compartilhar (o quadrado com a seta ↑) e depois em \"Adicionar à Tela de Início\".", "en": "tap Share (the square with the ↑ arrow), then \"Add to Home Screen\".", "es": "toca Compartir (el cuadrado con la flecha ↑) y luego \"Agregar a inicio\"."}, "appIosOther": {"pt": "abra este site no Safari, toque em Compartilhar ↑ e depois em \"Adicionar à Tela de Início\".", "en": "open this site in Safari, tap Share ↑, then \"Add to Home Screen\".", "es": "abre este sitio en Safari, toca Compartir ↑ y luego \"Agregar a inicio\"."}, "appInApp": {"pt": "você está dentro do Instagram: toque em ••• e escolha \"Abrir no navegador\". lá, toque em Compartilhar ↑ e \"Adicionar à Tela de Início\".", "en": "you're inside Instagram: tap ••• and pick \"Open in browser\". there, tap Share ↑ and \"Add to Home Screen\".", "es": "estás dentro de Instagram: toca ••• y elige \"Abrir en el navegador\". allí, toca Compartir ↑ y \"Agregar a inicio\"."}, "appInAppAnd": {"pt": "você está dentro do Instagram: toque em ••• e escolha \"Abrir no navegador\" pra instalar o app.", "en": "you're inside Instagram: tap ••• and pick \"Open in browser\" to install the app.", "es": "estás dentro de Instagram: toca ••• y elige \"Abrir en el navegador\" para instalar la app."}, "appAndroid": {"pt": "instale o viral na tela inicial e abra como um app.", "en": "install viral on your home screen and open it like an app.", "es": "instala viral en tu pantalla de inicio y ábrelo como una app."}, "appAndMenu": {"pt": "no Chrome, toque no menu ⋮ e escolha \"Instalar app\" ou \"Adicionar à tela inicial\".", "en": "in Chrome, tap the ⋮ menu and pick \"Install app\" or \"Add to Home screen\".", "es": "en Chrome, toca el menú ⋮ y elige \"Instalar app\" o \"Agregar a la pantalla principal\"."}, "privacy": {"pt": "suas fotos e vídeos não são enviados nem ficam salvos no site: tudo é feito no seu próprio celular e some quando você fecha a página. o site só conta quantos vídeos foram criados.", "en": "your photos and videos are never uploaded or saved by the site: everything happens on your own phone and disappears when you close the page. the site only counts how many videos were made.", "es": "tus fotos y videos no se envían ni se guardan en el sitio: todo se hace en tu propio celular y desaparece cuando cierras la página. el sitio solo cuenta cuántos videos se crearon."}, "counterN": {"pt": "vídeos já criados aqui", "en": "videos already made here", "es": "videos ya creados aquí"}, "counter1": {"pt": "vídeo já criado aqui", "en": "video already made here", "es": "video ya creado aquí"}};
+const I18N = {"h1": {"pt": "recap do ano", "en": "year recap", "es": "resumen del año"}, "sub": {"pt": "escolha 12 fotos ou vídeos e baixe um vídeo pronto pro Reels, grátis", "en": "pick 12 photos or videos and download a video ready for Reels, free", "es": "elige 12 fotos o videos y descarga un video listo para Reels, gratis"}, "s1": {"pt": "1. escolha o modelo e as fotos", "en": "1. pick the style and your photos", "es": "1. elige el modelo y las fotos"}, "pickAll": {"pt": "escolher as {n} fotos ou vídeos", "en": "pick your {n} photos or videos", "es": "elegir las {n} fotos o videos"}, "s2": {"pt": "2. edições", "en": "2. edits", "es": "2. ediciones"}, "lTitle": {"pt": "título", "en": "title", "es": "título"}, "lLabels": {"pt": "legenda das fotos", "en": "photo captions", "es": "texto de las fotos"}, "oPt": {"pt": "meses (jan, fev…)", "en": "months in Portuguese (jan, fev…)", "es": "meses en portugués (jan, fev…)"}, "oEn": {"pt": "meses em inglês (jan, feb…)", "en": "months (jan, feb…)", "es": "meses en inglés (jan, feb…)"}, "oEs": {"pt": "meses em espanhol (ene, feb…)", "en": "months in Spanish (ene, feb…)", "es": "meses (ene, feb…)"}, "oNum": {"pt": "números (01, 02…)", "en": "numbers (01, 02…)", "es": "números (01, 02…)"}, "oFree": {"pt": "escrever eu mesmo", "en": "write my own", "es": "escribir yo mismo"}, "lStickers": {"pt": "figurinhas nas laterais", "en": "stickers on the sides", "es": "stickers a los lados"}, "oStOff": {"pt": "sem figurinhas", "en": "no stickers", "es": "sin stickers"}, "oStAuto": {"pt": "discretas, uma dupla por mês", "en": "subtle, a pair per month", "es": "discretos, un par por mes"}, "oStCustom": {"pt": "escolher eu mesmo (emoji em cada foto)", "en": "choose my own (emoji on each photo)", "es": "elegir yo mismo (emoji en cada foto)"}, "lAfter": {"pt": "depois de aparecer, cada foto…", "en": "after showing up, each photo…", "es": "después de aparecer, cada foto…"}, "oBack": {"pt": "vai pro fundo, diminuindo pros lados", "en": "moves to the back, shrinking to the sides", "es": "va al fondo, achicándose hacia los lados"}, "oStack": {"pt": "volta pra fileira de baixo", "en": "goes back to the bottom row", "es": "vuelve a la fila de abajo"}, "lFinale": {"pt": "final do vídeo", "en": "video ending", "es": "final del video"}, "oFinOn": {"pt": "álbum novo carregando", "en": "new album loading", "es": "álbum nuevo cargando"}, "oFinOff": {"pt": "sem final", "en": "no ending", "es": "sin final"}, "lFinText": {"pt": "texto do final (ano novo)", "en": "ending text (new year)", "es": "texto del final (año nuevo)"}, "lSlot": {"pt": "tempo de cada foto", "en": "time per photo", "es": "tiempo de cada foto"}, "oS1": {"pt": "1 segundo (vídeo de 14 s)", "en": "1 second (14 s video)", "es": "1 segundo (video de 14 s)"}, "oS15": {"pt": "1,5 segundo (vídeo de 20 s)", "en": "1.5 seconds (20 s video)", "es": "1,5 segundos (video de 20 s)"}, "oS2": {"pt": "2 segundos (vídeo de 26 s)", "en": "2 seconds (26 s video)", "es": "2 segundos (video de 26 s)"}, "lBg": {"pt": "fundo", "en": "background", "es": "fondo"}, "oPhoto": {"pt": "a própria foto, desfocada", "en": "the photo itself, blurred", "es": "la misma foto, desenfocada"}, "oSky": {"pt": "céu azul", "en": "blue sky", "es": "cielo azul"}, "oNight": {"pt": "noite", "en": "night", "es": "noche"}, "oCream": {"pt": "creme", "en": "cream", "es": "crema"}, "s3": {"pt": "3. gerar vídeo", "en": "3. make the video", "es": "3. crear el video"}, "export": {"pt": "gerar vídeo", "en": "make video", "es": "crear video"}, "s4": {"pt": "4. resultado", "en": "4. result", "es": "4. resultado"}, "s5": {"pt": "5. baixar o vídeo", "en": "5. download the video", "es": "5. descargar el video"}, "baixar": {"pt": "baixar vídeo", "en": "download video", "es": "descargar video"}, "som": {"pt": "som sugerido para o modelo polaroid:", "en": "suggested sound for the polaroid style:", "es": "sonido sugerido para el modelo polaroid:"}, "wait": {"pt": "aguarde, carregando suas fotos", "en": "please wait, loading your photos", "es": "espera, cargando tus fotos"}, "exemplo": {"pt": "veja como fica", "en": "see how it looks", "es": "mira cómo queda"}, "footer": {"pt": "template criado por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · as fotos não saem do seu celular", "en": "template by <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · your photos never leave your phone", "es": "plantilla creada por <a href=\"https://www.instagram.com/rodrigograum/\" target=\"_blank\" rel=\"noopener\">@rodrigograum</a> · las fotos no salen de tu celular"}, "gerando": {"pt": "gerando o vídeo…", "en": "making the video…", "es": "creando el video…"}, "pronto": {"pt": "pronto! veja o resultado abaixo.", "en": "done! see the result below.", "es": "¡listo! mira el resultado abajo."}, "carregandoN": {"pt": "carregando {i} de {n}…", "en": "loading {i} of {n}…", "es": "cargando {i} de {n}…"}, "carregando": {"pt": "carregando…", "en": "loading…", "es": "cargando…"}, "errVarias": {"pt": "não consegui abrir uma das fotos. tente de novo ou troque essa foto.", "en": "couldn't open one of the photos. try again or swap that photo.", "es": "no pude abrir una de las fotos. intenta de nuevo o cambia esa foto."}, "errUma": {"pt": "não consegui abrir essa foto. tente outra.", "en": "couldn't open this photo. try another one.", "es": "no pude abrir esa foto. prueba otra."}, "titleDef": {"pt": "meu 2026:", "en": "my 2026:", "es": "mi 2026:"}, "docTitle": {"pt": "recap do ano: 12 fotos em vídeo", "en": "year recap: 12 photos into a video", "es": "resumen del año: 12 fotos en video"}, "lMusic": {"pt": "música de fundo", "en": "background music", "es": "música de fondo"}, "oSoft": {"pt": "trilha suave (feita pra esse vídeo)", "en": "soft track (made for this video)", "es": "pista suave (hecha para este video)"}, "oUp": {"pt": "trilha animada (feita pra esse vídeo)", "en": "upbeat track (made for this video)", "es": "pista animada (hecha para este video)"}, "oMOff": {"pt": "sem música", "en": "no music", "es": "sin música"}, "montando": {"pt": "montando a prévia…", "en": "building the preview…", "es": "armando la vista previa…"}, "prepVideo": {"pt": "preparando o vídeo {i} de {n}… (alguns segundos)", "en": "preparing video {i} of {n}… (a few seconds)", "es": "preparando el video {i} de {n}… (unos segundos)"}, "lPlace": {"pt": "cidade embaixo do mês", "en": "city under the month", "es": "ciudad debajo del mes"}, "oPlOff": {"pt": "não mostrar", "en": "don't show", "es": "no mostrar"}, "oPlOn": {"pt": "mostrar (descobre pela localização da foto)", "en": "show (found from the photo's location)", "es": "mostrar (se descubre por la ubicación de la foto)"}, "placeNote": {"pt": "só as coordenadas vão pra um serviço gratuito que devolve o nome da cidade; as fotos não saem do celular. dá pra corrigir ou escrever a cidade embaixo de cada foto.", "en": "only the coordinates go to a free service that returns the city name; your photos never leave your phone. you can fix or type the city under each photo.", "es": "solo las coordenadas van a un servicio gratuito que devuelve el nombre de la ciudad; las fotos no salen de tu celular. puedes corregir o escribir la ciudad debajo de cada foto."}, "cityPh": {"pt": "cidade", "en": "city", "es": "ciudad"}, "buscandoCidades": {"pt": "descobrindo as cidades…", "en": "finding the cities…", "es": "buscando las ciudades…"}, "lModel": {"pt": "modelo do vídeo", "en": "video style", "es": "modelo del video"}, "oModPol": {"pt": "polaroids 3D", "en": "3D polaroids", "es": "polaroids 3D"}, "oModCount": {"pt": "contagem 2026 → 2027 (fotos voando)", "en": "countdown 2026 → 2027 (flying photos)", "es": "cuenta 2026 → 2027 (fotos volando)"}, "modelNote": {"pt": "escolha um fundo e as fotos ou vídeos que voam do centro pras bordas. dá pra escolher tudo de uma vez ou tocar em cada quadrado.", "en": "pick a background and the photos or videos that fly from the center to the edges. pick them all at once or tap each square.", "es": "elige un fondo y las fotos o videos que vuelan del centro hacia los bordes. puedes elegir todo de una vez o tocar cada cuadrado."}, "fundo": {"pt": "fundo", "en": "background", "es": "fondo"}, "novoComeco": {"pt": "UM NOVO COMEÇO", "en": "A NEW BEGINNING", "es": "UN NUEVO COMIENZO"}, "oReel": {"pt": "áudio \"2026 wrapped\" (de @official.david_farel)", "en": "\"2026 wrapped\" audio (by @official.david_farel)", "es": "audio \"2026 wrapped\" (de @official.david_farel)"}, "bgTitle": {"pt": "fundo do vídeo", "en": "video background", "es": "fondo del video"}, "bgHint": {"pt": "uma foto ou vídeo que fica atrás de tudo (fica melhor um vídeo seu andando ou de paisagem)", "en": "a photo or video behind everything (a video of you walking or a landscape works best)", "es": "una foto o video detrás de todo (queda mejor un video tuyo caminando o de paisaje)"}, "pickMore": {"pt": "escolher as outras {n}", "en": "pick the other {n}", "es": "elegir las otras {n}"}, "lExtra": {"pt": "quantas fotos voando", "en": "how many flying photos", "es": "cuántas fotos volando"}, "oX12": {"pt": "12 fotos ou vídeos", "en": "12 photos or videos", "es": "12 fotos o videos"}, "oX24": {"pt": "24 fotos (mais 12)", "en": "24 photos (12 more)", "es": "24 fotos (12 más)"}, "mover": {"pt": "↔ mover fotos", "en": "↔ move photos", "es": "↔ mover fotos"}, "moverOk": {"pt": "✓ pronto", "en": "✓ done", "es": "✓ listo"}, "moverHint": {"pt": "toque na foto e depois no lugar onde ela deve ficar", "en": "tap a photo, then the spot where it should go", "es": "toca la foto y luego el lugar donde debe quedar"}, "mCount": {"pt": "contagem 2026 → 2027", "en": "countdown 2026 → 2027", "es": "cuenta 2026 → 2027"}, "dModPol": {"pt": "fotos em polaroids girando em 3D", "en": "photos in 3D spinning polaroids", "es": "fotos en polaroids girando en 3D"}, "dModCount": {"pt": "fotos voando sobre um fundo seu", "en": "photos flying over your own background", "es": "fotos volando sobre un fondo tuyo"}, "lHook": {"pt": "frase de abertura (gancho)", "en": "opening line (hook)", "es": "frase de apertura (gancho)"}, "hk1": {"pt": "2026 em {s} segundos", "en": "2026 in {s} seconds", "es": "2026 en {s} segundos"}, "hk2": {"pt": "eu não sabia que 2026 seria assim", "en": "i didn't know 2026 would be like this", "es": "no sabía que 2026 sería así"}, "hk3": {"pt": "1 foto por mês. sem filtro.", "en": "1 photo a month. no filter.", "es": "1 foto por mes. sin filtro."}, "hk4": {"pt": "o ano que mudou tudo", "en": "the year that changed everything", "es": "el año que lo cambió todo"}, "hk5": {"pt": "se 2026 fosse um filme", "en": "if 2026 were a movie", "es": "si 2026 fuera una película"}, "hkFree": {"pt": "escrever a minha", "en": "write my own", "es": "escribir la mía"}, "hkOff": {"pt": "sem frase", "en": "no opening line", "es": "sin frase"}, "dX12": {"pt": "uma por mês", "en": "one per month", "es": "una por mes"}, "bX24": {"pt": "24 fotos ou vídeos", "en": "24 photos or videos", "es": "24 fotos o videos"}, "dX24": {"pt": "duas por mês, mais fotos voando", "en": "two per month, more flying photos", "es": "dos por mes, más fotos volando"}, "iosHint": {"pt": "no iPhone, depois de tocar em ✓ a galeria pode ficar parada um tempo: o próprio iPhone baixa do iCloud e converte cada foto e vídeo antes de entregar pro site. pra ser bem mais rápido: antes do ✓, toque em ••• (canto de baixo) e escolha o formato \"Atual\" (Current), assim ele não converte nada. ajuda também: Wi-Fi, poucos vídeos e curtos, e escolher em duas vezes (12 + 12).", "en": "on iPhone, after tapping ✓ the gallery may freeze for a while: the iPhone itself downloads from iCloud and converts each photo and video before handing them to the site. to make it much faster: before ✓, tap ••• (bottom corner) and pick the \"Current\" format, so nothing gets converted. also helps: Wi-Fi, few short videos, and picking in two rounds (12 + 12).", "es": "en iPhone, después de tocar ✓ la galería puede quedarse quieta un rato: el propio iPhone descarga de iCloud y convierte cada foto y video antes de pasarlos al sitio. para que sea mucho más rápido: antes del ✓, toca ••• (esquina de abajo) y elige el formato \"Actual\" (Current), así no convierte nada. también ayuda: Wi-Fi, pocos videos cortos y elegir en dos veces (12 + 12)."}, "lColor": {"pt": "cores das fotos", "en": "photo colors", "es": "colores de las fotos"}, "oColViv": {"pt": "vivas (recomendado)", "en": "vivid (recommended)", "es": "vivos (recomendado)"}, "oColStrong": {"pt": "bem vivas", "en": "extra vivid", "es": "muy vivos"}, "oColNat": {"pt": "naturais (sem ajuste)", "en": "natural (no adjustment)", "es": "naturales (sin ajuste)"}, "lShots": {"pt": "final com cortes rápidos", "en": "fast-cut ending", "es": "final con cortes rápidos"}, "oShOff": {"pt": "não", "en": "no", "es": "no"}, "oShOn": {"pt": "sim: shots de câmera no ritmo da música", "en": "yes: camera shots on the beat", "es": "sí: tomas de cámara al ritmo de la música"}, "mShots": {"pt": "shots de câmera", "en": "camera shots", "es": "tomas de cámara"}, "dModShots": {"pt": "contagem + cortes rápidos na batida", "en": "countdown + fast cuts on the beat", "es": "cuenta + cortes rápidos al ritmo"}, "pickAgain": {"pt": "trocar todas ({n} fotos ou vídeos)", "en": "replace all ({n} photos or videos)", "es": "cambiar todas ({n} fotos o videos)"}, "bX37": {"pt": "37 fotos ou vídeos", "en": "37 photos or videos", "es": "37 fotos o videos"}, "dX37": {"pt": "um por corte, nada repete", "en": "one per cut, no repeats", "es": "uno por corte, nada se repite"}, "mMotion": {"pt": "stop motion", "en": "stop motion", "es": "stop motion"}, "dModMotion": {"pt": "tela cheia, um por vez, leve", "en": "full screen, one at a time, light", "es": "pantalla completa, uno a la vez, liviano"}, "somMot": {"pt": "som sugerido para o stop motion:", "en": "suggested sound for stop motion:", "es": "sonido sugerido para el stop motion:"}, "somMotHint": {"pt": "no Instagram, toque em \"Adicionar áudio\" e procure esse som; gere o vídeo com \"sem música\" pra não misturar", "en": "on Instagram, tap \"Add audio\" and search for this sound; make the video with \"no music\" so they don't mix", "es": "en Instagram, toca \"Agregar audio\" y busca este sonido; crea el video con \"sin música\" para que no se mezclen"}, "appTitle": {"pt": "use como app", "en": "use it as an app", "es": "úsalo como app"}, "appInstall": {"pt": "instalar", "en": "install", "es": "instalar"}, "appIos": {"pt": "toque em Compartilhar (o quadrado com a seta ↑) e depois em \"Adicionar à Tela de Início\".", "en": "tap Share (the square with the ↑ arrow), then \"Add to Home Screen\".", "es": "toca Compartir (el cuadrado con la flecha ↑) y luego \"Agregar a inicio\"."}, "appIosOther": {"pt": "abra este site no Safari, toque em Compartilhar ↑ e depois em \"Adicionar à Tela de Início\".", "en": "open this site in Safari, tap Share ↑, then \"Add to Home Screen\".", "es": "abre este sitio en Safari, toca Compartir ↑ y luego \"Agregar a inicio\"."}, "appInApp": {"pt": "você está dentro do Instagram: toque em ••• e escolha \"Abrir no navegador\". lá, toque em Compartilhar ↑ e \"Adicionar à Tela de Início\".", "en": "you're inside Instagram: tap ••• and pick \"Open in browser\". there, tap Share ↑ and \"Add to Home Screen\".", "es": "estás dentro de Instagram: toca ••• y elige \"Abrir en el navegador\". allí, toca Compartir ↑ y \"Agregar a inicio\"."}, "appInAppAnd": {"pt": "você está dentro do Instagram: toque em ••• e escolha \"Abrir no navegador\" pra instalar o app.", "en": "you're inside Instagram: tap ••• and pick \"Open in browser\" to install the app.", "es": "estás dentro de Instagram: toca ••• y elige \"Abrir en el navegador\" para instalar la app."}, "appAndroid": {"pt": "instale o viral na tela inicial e abra como um app.", "en": "install viral on your home screen and open it like an app.", "es": "instala viral en tu pantalla de inicio y ábrelo como una app."}, "appAndMenu": {"pt": "no Chrome, toque no menu ⋮ e escolha \"Instalar app\" ou \"Adicionar à tela inicial\".", "en": "in Chrome, tap the ⋮ menu and pick \"Install app\" or \"Add to Home screen\".", "es": "en Chrome, toca el menú ⋮ y elige \"Instalar app\" o \"Agregar a la pantalla principal\"."}, "privacy": {"pt": "suas fotos e vídeos não são enviados nem ficam salvos no site: tudo é feito no seu próprio celular e some quando você fecha a página. o site só conta quantos vídeos foram criados.", "en": "your photos and videos are never uploaded or saved by the site: everything happens on your own phone and disappears when you close the page. the site only counts how many videos were made.", "es": "tus fotos y videos no se envían ni se guardan en el sitio: todo se hace en tu propio celular y desaparece cuando cierras la página. el sitio solo cuenta cuántos videos se crearon."}, "counterN": {"pt": "vídeos já criados aqui", "en": "videos already made here", "es": "videos ya creados aquí"}, "counter1": {"pt": "vídeo já criado aqui", "en": "video already made here", "es": "video ya creado aquí"}, "mPile": {"pt": "pilha de polaroids", "en": "polaroid stack", "es": "pila de polaroids"}, "dModPile": {"pt": "uma voa e revela a próxima", "en": "one flies off, revealing the next", "es": "una vuela y revela la siguiente"}, "fmt916": {"pt": "em pé (9:16)", "en": "vertical (9:16)", "es": "vertical (9:16)"}, "dFmt916": {"pt": "pro Reels e Stories", "en": "for Reels and Stories", "es": "para Reels e historias"}, "fmt43": {"pt": "deitado (4:3)", "en": "horizontal (4:3)", "es": "horizontal (4:3)"}, "dFmt43": {"pt": "pro feed, igual ao original", "en": "for the feed, like the original", "es": "para el feed, como el original"}, "lPileA": {"pt": "frase de cima / esquerda", "en": "top / left text", "es": "frase de arriba / izquierda"}, "lPileB": {"pt": "frase de baixo / direita", "en": "bottom / right text", "es": "frase de abajo / derecha"}};
 let LANG = (() => { try { const v = localStorage.getItem('recapLang'); if (v) return v; } catch(e){}
   const n = (navigator.language || 'pt').slice(0,2); return n === 'es' ? 'es' : n === 'en' ? 'en' : 'pt'; })();
 const tr = (k, vars) => { let x = (I18N[k] && I18N[k][LANG]) || k; if (vars) for (const v in vars) x = x.replace('{'+v+'}', vars[v]); return x; };
-const state = { model: 'count', extra: 12, hook: 'off', hookText: '', bgImg: null, bgVideo: null, photos: Array(NMAX).fill(null), labels: Array(NMAX).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', music: 'soft', color: 'vivid', shots: false, motion: false, custom: Array(NMAX).fill(''), videos: Array(NMAX).fill(null), place: 'off', geo: Array(NMAX).fill(null), cities: Array(NMAX).fill('') };
+const state = { pile: false, fmt: '916', pileA: '', pileB: '', model: 'count', extra: 12, hook: 'off', hookText: '', bgImg: null, bgVideo: null, photos: Array(NMAX).fill(null), labels: Array(NMAX).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', music: 'soft', color: 'vivid', shots: false, motion: false, custom: Array(NMAX).fill(''), videos: Array(NMAX).fill(null), place: 'off', geo: Array(NMAX).fill(null), cities: Array(NMAX).fill('') };
 
 // ---------- utilidades ----------
 const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x));
@@ -524,10 +544,11 @@ function poseScene(t){
 
 // ---------- vídeos dentro da moldura ----------
 // o vídeo começa quando o cartão dele começa a subir e repete se for curto
-const vstart = k => k === 'bg' ? 0 : state.model === 'count' ? flyStart(k) : state.motion ? S(k) + MI() : S(k) - 0.12;
+const vstart = k => k === 'bg' ? 0 : state.pile ? Math.max(0, k * PSL() - 0.3) : state.model === 'count' ? flyStart(k) : state.motion ? S(k) + MI() : S(k) - 0.12;
 const vtime = (k, t, v) => (state.motion ? Math.floor(Math.max(0, t - vstart(k)) * MOT_FPS) / MOT_FPS : Math.max(0, t - vstart(k))) % Math.max(0.1, v.duration - 0.05);
 function activeK(k, t){
-  if (k === 'bg') return state.model === 'count';
+  if (k === 'bg') return state.model === 'count' || state.pile;
+  if (state.pile) return k === pileK(t) || k === pileK(t) + 1;
   if (state.motion) return k === motionK(t);
   if (state.model === 'count') return t > flyStart(k) - 0.1 && t < flyStart(k) + flyLife(k) + 0.1;
   // no modo "fundo" o vídeo continua tocando enquanto o cartão está visível lá atrás
@@ -626,7 +647,7 @@ function syncOne(v, k, t){
   return frameOf(v, idx).then(bm => { if (v.want === idx) v.cur = bm; }).catch(() => {});
 }
 function paintVideos(t){
-  if (state.model === 'count' || state.motion) return;   // nesse modelo os vídeos são desenhados direto na tela
+  if (state.model === 'count' || state.motion || state.pile) return;   // nesse modelo os vídeos são desenhados direto na tela
   state.videos.forEach((v, k) => {
     if (!v || k >= N) return;
     const src = v.mode === 'seek' ? (v.el.readyState >= 2 ? v.el : null) : v.cur;
@@ -898,6 +919,94 @@ function renderCount(g, t0){
   g.font = '46px Anton'; g.fillText(tr('novoComeco'), x0 + 6, yb + 62);
   g.shadowBlur = 0; g.shadowOffsetY = 0; g.globalAlpha = 1;
 }
+// ---------- modelo pilha de polaroids: a de cima voa e revela a próxima ----------
+const pileK = t => Math.max(0, Math.min(N - 1, Math.floor(t / PSL())));
+const PILE_TXT = { pt: ['2026, o ano', 'que eu vivi de verdade.', 'DIÁRIO VISUAL — MOMENTOS DE PASSAGEM'], en: ['2026, the year', 'I actually lived.', 'VISUAL DIARY — MOMENTS IN PASSING'], es: ['2026, el año', 'que de verdad viví.', 'DIARIO VISUAL — MOMENTOS DE PASO'] };
+let pileBgCache = null;
+function pileBg(w, h){   // fundo padrão: montanhas no pôr do sol, desenhado aqui
+  if (pileBgCache && pileBgCache.width === w && pileBgCache.height === h) return pileBgCache;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  const sky = x.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#6b4646'); sky.addColorStop(0.42, '#7a4c45'); sky.addColorStop(0.62, '#4a3234'); sky.addColorStop(1, '#2a1e22');
+  x.fillStyle = sky; x.fillRect(0, 0, w, h);
+  const ridge = (y0, amp, seed, top, bot, glow) => {
+    const pts = []; for (let i = 0; i <= 240; i++){ const u = i / 240; const r = 0.55 * Math.sin(u * 5.3 + seed) + 0.28 * Math.sin(u * 12.7 + seed * 1.7) + 0.12 * Math.sin(u * 29 + seed * 3.1) + 0.05 * Math.sin(u * 61 + seed); pts.push([u * w, y0 - amp * (0.5 + 0.5 * r)]); }
+    const gr = x.createLinearGradient(0, y0 - amp, 0, h); gr.addColorStop(0, top); gr.addColorStop(0.35, bot); gr.addColorStop(1, '#1b1417');
+    x.beginPath(); x.moveTo(0, h); pts.forEach(p => x.lineTo(p[0], p[1])); x.lineTo(w, h); x.closePath(); x.fillStyle = gr; x.fill();
+    if (glow){ x.save(); x.clip(); const gg = x.createLinearGradient(0, y0 - amp, 0, y0 + amp * 0.2); gg.addColorStop(0, 'rgba(255,120,40,.95)'); gg.addColorStop(1, 'rgba(255,90,30,0)'); x.fillStyle = gg; x.fillRect(0, y0 - amp, w, amp * 1.2); x.restore(); }
+  };
+  ridge(h * 0.52, h * 0.16, 1.7, '#d0602a', '#6a4240', true);
+  ridge(h * 0.66, h * 0.11, 4.2, '#5e3d3b', '#3a2a2c', false);
+  ridge(h * 0.82, h * 0.08, 7.9, '#3a2a2c', '#241a1e', false);
+  pileBgCache = c; return c;
+}
+function pileImg(k, t){
+  const v = state.videos[k];
+  return (v && activeK(k, t) && (v.mode === 'seek' ? (v.el.readyState >= 2 ? v.el : null) : v.cur)) || lookedImg(state.photos[k]) || placeholder(k);
+}
+function drawPolaroid(g, img, k, cx, cy, cw, rot, alpha){
+  const ch = cw * 1.2, pad = cw * 0.06, ph = cw - pad * 2;
+  g.save(); g.translate(cx, cy); g.rotate(rot); g.globalAlpha = alpha;
+  g.shadowColor = 'rgba(0,0,0,.38)'; g.shadowBlur = cw * 0.06; g.shadowOffsetY = cw * 0.02;
+  g.fillStyle = '#f7f5f0'; g.fillRect(-cw / 2, -ch / 2, cw, ch);
+  g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+  g.save(); g.beginPath(); g.rect(-cw / 2 + pad, -ch / 2 + pad, ph, ph * 1.02); g.clip();
+  g.imageSmoothingQuality = 'high'; drawCover(g, img, -cw / 2 + pad, -ch / 2 + pad, ph, ph * 1.02, 1.02); g.restore();
+  const lab = labelFor(k), city = state.place === 'on' ? (state.cities[k] || '').trim() : '';
+  const txt = [lab, city].filter(Boolean).join(' · ');
+  if (txt){
+    g.fillStyle = '#26221e'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = cw * 0.11; g.font = `700 ${fs}px Caveat`;
+    while (fs > cw * 0.06 && g.measureText(txt).width > cw * 0.86){ fs -= 2; g.font = `700 ${fs}px Caveat`; }
+    g.fillText(txt, 0, ch / 2 - (ch - pad - ph * 1.02) / 2);
+  }
+  g.restore();
+}
+function renderPile(g, t){
+  const w = OW(), h = OH(), wide = w > h;
+  const bgm = bgMediaOf();
+  if (bgm) drawCover(g, bgm, 0, 0, w, h, 1.02 + 0.03 * t / dur()); else g.drawImage(pileBg(w, h), 0, 0);
+  if (bgm){ g.fillStyle = 'rgba(40,20,20,.22)'; g.fillRect(0, 0, w, h); }
+  const cw = wide ? w * 0.36 : w * 0.62, cx = w / 2, cy = wide ? h * 0.47 : h * 0.47;
+  const n = N, slot = PSL(), K = Math.floor(t / slot), local = t - K * slot;
+  const rotOf = k => (hash(k, 3) - 0.5) * 0.12;
+  const off = d => [(hash(d, 9) - 0.5) * cw * 0.12 - d * cw * 0.03, -d * cw * 0.035 - cw * 0.02 * hash(d, 4)];
+  // cartas por baixo: as próximas, tortinhas
+  const top = K % n, flying = K > 0 && local < PFLY;
+  for (let d = 3; d >= 1; d--){
+    const k = (top + d) % n; const [ox, oy] = off(d);
+    drawPolaroid(g, lookedImg(state.photos[k]) || placeholder(k), k, cx + ox, cy + oy, cw, rotOf(k) + (d % 2 ? -0.07 : 0.06), 1);
+  }
+  drawPolaroid(g, pileImg(top, t), top, cx, cy, cw, rotOf(top), 1);
+  // a de cima de antes voa pra baixo e pra direita, borrada pelo movimento
+  if (flying){
+    const pk = (K - 1) % n, p = local / PFLY, e = p * p;
+    const img = lookedImg(state.photos[pk]) || placeholder(pk);
+    const spread = 0.012 + 0.03 * p;   // mais rastro quanto mais rápido
+    for (let s = 7; s >= 0; s--){
+      const q = Math.max(0, e - s * spread);
+      drawPolaroid(g, img, pk, cx + q * w * 0.75, cy + q * h * 0.75, cw * (1 + q * 0.12), rotOf(pk) + q * 0.5, s === 0 ? 0.85 : 0.13);
+    }
+  }
+  // textos
+  const L = PILE_TXT[LANG] || PILE_TXT.pt;
+  const ta = (state.pileA || '').trim() || L[0], tb = (state.pileB || '').trim() || L[1];
+  g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 12;
+  const fs = wide ? w * 0.026 : w * 0.058; g.font = `700 ${fs}px Inter, system-ui, sans-serif`;
+  if (wide){
+    const side = (w - cw * 1.15) / 4;
+    g.textAlign = 'center'; g.fillText(ta, side, h * 0.47); g.fillText(tb, w - side, h * 0.47);
+  } else {
+    g.textAlign = 'center'; g.fillText(ta, w / 2, h * 0.17); g.fillText(tb, w / 2, h * 0.79);
+  }
+  g.shadowBlur = 0; g.font = `400 ${wide ? w * 0.011 : w * 0.026}px Inter, system-ui, sans-serif`; g.fillStyle = 'rgba(255,255,255,.85)';
+  g.fillText(L[2], w / 2, h * (wide ? 0.9 : 0.92));
+}
+function fitView(){
+  const view = document.getElementById('view');
+  if (view.width !== OW() || view.height !== OH()){ view.width = OW(); view.height = OH(); }
+  document.body.classList.toggle('fmt43', OW() > OH());
+}
+
 // ---------- modelo stop motion: tela cheia, uma foto ou vídeo por vez, imagem andando aos trancos ----------
 const MOT_FPS = 30 / 4.6;                          // ~6,5 quadros por segundo, igual ao vídeo das montanhas
 const motionK = t => Math.max(0, Math.min(N - 1, Math.floor((t - INTRO - MI()) / SLOT)));
@@ -985,7 +1094,9 @@ function motionIntro(g, t, step){
   g.restore(); g.shadowBlur = 0; g.globalAlpha = 1;
 }
 function renderAt(g, tt){
+  if (g === vg) fitView();
   const t = Math.max(0, tt - HOOKT());
+  if (state.pile){ renderPile(g, t); return; }
   if (state.model === 'count'){ renderCount(g, t); drawHook(g, tt); return; }
   if (state.motion){ renderMotion(g, t); return; }
   paintVideos(t);
@@ -1168,7 +1279,7 @@ async function resample(buf, sr){
 async function exportVideo(){
   const btn = document.getElementById('export'); btn.disabled = true; playing = false;
   bar.style.display = 'block'; msg.textContent = tr('gerando');
-  const work = document.createElement('canvas'); work.width = W; work.height = H;
+  const work = document.createElement('canvas'); work.width = OW(); work.height = OH();
   const wg = work.getContext('2d');
   const frames = Math.round(dur() * FPS);
   // o som precisa ser liberado ainda no toque do botão (regra do iPhone)
@@ -1202,11 +1313,11 @@ async function exportVideo(){
     const codec = await pickCodec();
     const asr = state.music !== 'off' ? await audioOk() : 0, withMusic = asr > 0;
     if (state.music !== 'off' && !withMusic) throw new Error('sem AudioEncoder: grava em tempo real com som');
-    const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS },
+    const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: OW(), height: OH(), frameRate: FPS },
       ...(withMusic ? { audio: { codec: 'aac', numberOfChannels: 2, sampleRate: asr } } : {}), fastStart: 'in-memory' });
     if (withMusic){ const n = await encodeAudio(await resample(await musicBuf(), asr), muxer); if (!n) throw new Error('o som não saiu: grava em tempo real com som'); }
     const enc = new VideoEncoder({ output: (c, meta) => muxer.addVideoChunk(c, meta), error: e => { throw e; } });
-    enc.configure({ codec, width: W, height: H, bitrate: 12_000_000, framerate: FPS });
+    enc.configure({ codec, width: OW(), height: OH(), bitrate: 12_000_000, framerate: FPS });
     for (let i = 0; i < frames; i++){
       await syncVideos(i / FPS, true);
       renderAt(wg, i / FPS);
@@ -1245,15 +1356,15 @@ async function exportVideo(){
 }
 async function pickCodec(){
   for (const codec of ['avc1.640033', 'avc1.640032', 'avc1.4d0033', 'avc1.42003e']){
-    const s = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 12_000_000, framerate: FPS });
+    const s = await VideoEncoder.isConfigSupported({ codec, width: OW(), height: OH(), bitrate: 12_000_000, framerate: FPS });
     if (s.supported) return codec;
   }
   throw new Error('sem H.264');
 }
 const FORCE_RT = location.search.includes('forcert');   // só pra teste da gravação em tempo real
 function recordRealtime(work0, wg0, buf, actx){
-  const work = document.createElement('canvas'); work.width = 720; work.height = 1280;
-  const wg = work.getContext('2d'); wg.setTransform(720 / W, 0, 0, 1280 / H, 0, 0);
+  const work = document.createElement('canvas'); work.width = Math.round(OW() * 2 / 3); work.height = Math.round(OH() * 2 / 3);
+  const wg = work.getContext('2d'); wg.setTransform(2 / 3, 0, 0, 2 / 3, 0, 0);
   return new Promise(res => {
     const stream = work.captureStream(FPS);
     let src = null;
@@ -1680,6 +1791,7 @@ function applyLang(l){
   document.title = tr('docTitle');
   document.querySelectorAll('[data-t]').forEach(el => { if (el.hasAttribute('data-html')) el.innerHTML = tr(el.dataset.t); else el.textContent = tr(el.dataset.t); });
   document.querySelectorAll('#langs button').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
+  const PT = PILE_TXT[l] || PILE_TXT.pt; document.getElementById('pileA').placeholder = PT[0]; document.getElementById('pileB').placeholder = PT[1];
   updHookLabel();
   // acompanha o idioma: meses das fotos e título padrão
   const sel = document.getElementById('labels');
@@ -1690,6 +1802,12 @@ function applyLang(l){
 }
 document.querySelectorAll('#langs button').forEach(b => b.onclick = () => applyLang(b.dataset.lang));
 document.getElementById('title').oninput = e => { state.title = e.target.value; if (!playing) still(); };
+document.getElementById('pileA').oninput = e => { state.pileA = e.target.value; if (!playing) still(); };
+document.getElementById('pileB').oninput = e => { state.pileB = e.target.value; if (!playing) still(); };
+document.querySelectorAll('.fmtBtn').forEach(b => b.onclick = () => {
+  state.fmt = b.dataset.fmt; document.querySelectorAll('.fmtBtn').forEach(x => x.classList.toggle('on', x === b));
+  if (typeof hideResult === 'function') hideResult(); fitView(); if (!playing) still();
+});
 function syncReelOption(pick){
   const opt = document.querySelector('#music option[value="reel"]'), sel = document.getElementById('music');
   const on = state.model === 'count';
@@ -1697,12 +1815,12 @@ function syncReelOption(pick){
   if (on && pick){ sel.value = 'reel'; state.music = 'reel'; }
   if (!on && sel.value === 'reel'){ sel.value = 'soft'; state.music = 'soft'; }
 }
-const modelKey = () => state.model === 'count' ? (state.shots ? 'shots' : 'count') : (state.motion ? 'motion' : state.model);
-const markModel = () => { document.querySelectorAll('.modelBtn[data-model]').forEach(b => b.classList.toggle('on', b.dataset.model === modelKey())); document.body.classList.toggle('shots', modelKey() === 'shots'); document.body.classList.toggle('motion', modelKey() === 'motion'); if (typeof renderGrid === 'function') renderGrid(); };
+const modelKey = () => state.model === 'count' ? (state.shots ? 'shots' : 'count') : state.pile ? 'pile' : (state.motion ? 'motion' : state.model);
+const markModel = () => { document.querySelectorAll('.modelBtn[data-model]').forEach(b => b.classList.toggle('on', b.dataset.model === modelKey())); document.body.classList.toggle('shots', modelKey() === 'shots'); document.body.classList.toggle('motion', modelKey() === 'motion'); document.body.classList.toggle('pile', modelKey() === 'pile'); fitView(); if (typeof renderGrid === 'function') renderGrid(); };
 document.querySelectorAll('.modelBtn[data-model]').forEach(b => b.onclick = () => {
   if (b.dataset.model === modelKey()) return;
-  const want = b.dataset.model === 'shots' ? 'count' : b.dataset.model === 'motion' ? 'polaroid' : b.dataset.model;
-  state.shots = b.dataset.model === 'shots'; state.motion = b.dataset.model === 'motion'; document.getElementById('shots').value = state.shots ? 'on' : 'off';
+  const want = b.dataset.model === 'shots' ? 'count' : (b.dataset.model === 'motion' || b.dataset.model === 'pile') ? 'polaroid' : b.dataset.model;
+  state.shots = b.dataset.model === 'shots'; state.motion = b.dataset.model === 'motion'; state.pile = b.dataset.model === 'pile'; document.getElementById('shots').value = state.shots ? 'on' : 'off';
   const m = document.getElementById('model');
   if (m.value !== want){ m.value = want; m.onchange({ target: m }); }
   else { markModel(); if (!playing) still(); }
@@ -1805,6 +1923,7 @@ if (params.has('teste')){
 if (params.get('stickers')) state.stickers = params.get('stickers');
 if (params.get('music')) state.music = params.get('music');
 if (params.get('motion')) state.motion = true;
+if (params.get('pile')){ state.pile = true; if (params.get('fmt')) state.fmt = params.get('fmt'); }
 if (params.get('shots')){ state.shots = true; document.getElementById('shots').value = 'on'; markModel(); }
 if (params.get('color')){ state.color = params.get('color'); document.getElementById('color').value = state.color; }
 if (params.get('hook')) state.hook = params.get('hook');
@@ -1823,7 +1942,7 @@ window.__recap = { renderAt, exportVideo, dur, state, refresh };
 if (params.has('auto')){
   // teste automático: manda quadros de amostra e o vídeo pro servidor local
   const up = (name, body) => fetch('up?name=' + name, { method: 'POST', body });
-  const snap = document.createElement('canvas'); snap.width = W; snap.height = H;
+  const snap = document.createElement('canvas'); snap.width = OW(); snap.height = OH();
   const sg = snap.getContext('2d');
   for (const t of (params.get('ts') || '0.3,1.0,1.4,2.5,6.1,'+(dur()-0.6)).split(',').map(Number)){
     renderAt(sg, t);
