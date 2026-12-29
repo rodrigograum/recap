@@ -740,7 +740,7 @@ function renderCount(g, t){
   for (const [k, p0] of live){
     const p = Math.max(0, p0), a = FLY_DIRS[k % FLY_DIRS.length] + (k >= N ? 0.42 : 0);
     const e = 1 - Math.pow(1 - Math.min(1, p), 2.4);          // começa rápido e freia perto do fim
-    const rr = 0.72 + 0.28 * (((k * 7) % 5) / 4);               // umas param mais pra dentro, outras mais na borda
+    const rr = [0.72, 0.86, 1.0, 1.3, 1.55][(k * 7) % 5];     // umas param mais pra dentro; as da borda continuam e saem do quadro
     const cx = W / 2 + Math.cos(a) * (80 + e * 600 * rr);
     const cy = 905 + Math.sin(a) * (60 + e * 900 * rr);
     const sc = (0.38 + 0.72 * e) * (NP() > N ? 0.8 : 1);
