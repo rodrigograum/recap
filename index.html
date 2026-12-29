@@ -1043,8 +1043,9 @@ async function exportVideo(){
       const fly = []; for (let k = 0; k < NP(); k++) if (state.videos[k] && state.videos[k].mode === 'seek') fly.push(state.videos[k]);
       for (let i = 0; i < fly.length; i++){
         msg.textContent = tr('prepVideo', { i: i + 1, n: fly.length });
-        try { await decodeFrames(fly[i], { limit: fly.length > 12 ? 3 : 4, size: 480, fps: 30 }); vOk++; }
-        catch (e){ vWhy = String(e && e.message || e).slice(0, 60); console.warn('leitura direta falhou, tocando o vídeo:', e); try { await captureFrames(fly[i], { limit: 3, rate: 1, size: 360 }); } catch (e2){ console.warn('vídeo ficou como foto:', e2); } }
+        try { await decodeFrames(fly[i], { limit: fly.length > 12 ? 3 : 4, size: fly.length > 12 ? 400 : 480, fps: 30 }); vOk++; }
+        catch (e){ vWhy = String(e && e.message || e).slice(0, 60); console.warn('leitura direta falhou, tocando o vídeo:', e); try { await captureFrames(fly[i], { limit: 3, rate: 1, size: 360 }); releaseEl(fly[i]); } catch (e2){ console.warn('vídeo ficou como foto:', e2); } }
+        await new Promise(r => setTimeout(r, 60));
       }
       vTot = fly.length;
       msg.textContent = tr('gerando');
@@ -1207,7 +1208,7 @@ async function loadMedia(file, max = 1000){
   const url = URL.createObjectURL(file);
   const v = document.createElement('video');
   v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
-  v.preload = 'auto'; v.loop = false; v.src = url;
+  v.preload = 'metadata'; v.loop = false; v.src = url;
   await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = bad; setTimeout(ok, 8000); v.load(); });
   // capa: um quadro do começo do vídeo
   await seekTo(v, Math.min(0.1, (v.duration || 1) / 2));
@@ -1287,7 +1288,14 @@ async function decodeFrames(vid, opt = {}){
   const first = shots.find(Boolean); if (!first) throw new Error('nenhum quadro');
   for (let i = 0; i < total; i++) if (!shots[i]) shots[i] = first;
   const blobs = await Promise.all(shots);
+  try { file.flush && file.flush(); } catch (x) {}
+  releaseEl(vid);
   vid.frames = blobs; vid.fps = FPS; vid.duration = blobs.length / FPS; vid.mode = 'frames'; vid.want = -1; vid.cache = new Map();
+}
+// solta o <video> de um vídeo que já virou quadros: o iPhone guarda muita memória por vídeo aberto
+function releaseEl(vid){
+  const el = vid.el; if (!el || el === (state.bgVideo && state.bgVideo.el)) return;
+  try { el.pause(); el.removeAttribute('src'); el.load(); } catch (x) {}
 }
 // plano B: toca o vídeo escondido (em meia velocidade) e guarda quadros pequenos
 async function captureFrames(vid, opt = {}){
