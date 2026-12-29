@@ -686,9 +686,9 @@ const FLY_LIFE = () => Math.max(7, 6.5 * SLOT);
 // cada foto viaja até o fim do vídeo: sai rápido do centro e vai freando, então todas continuam na tela
 const flyLife = k => Math.max(3.2, baseDur() - flyStart(k) + 0.25);
 const FLY_DIRS = [-2.45, -0.62, 2.55, 0.55, -2.0, -1.05, 2.2, 0.95, -2.75, -0.3, 2.85, 1.3];   // ângulos de saída
-// no modelo contagem, os vídeos que voam entram como foto (um quadro do vídeo): o iPhone não aguenta
-// decodificar muitos vídeos ao mesmo tempo e travava; só o vídeo de fundo continua tocando
-const flyStill = k => state.model === 'count' && k !== 'bg';
+// no modelo contagem, os vídeos que voam não tocam todos juntos (o iPhone não aguenta): antes de gerar,
+// cada um é preparado sozinho, guardando 3 s em quadros pequenos; até lá aparecem como foto
+const flyStill = k => state.model === 'count' && k !== 'bg' && !(state.videos[k] && state.videos[k].mode === 'frames');
 function mediaOf(k, t){
   const v = state.videos[k];
   if (v && activeK(k, t) && !flyStill(k)){
@@ -990,6 +990,14 @@ async function exportVideo(){
   };
   let blob, rtReason = '';
   try {
+    if (state.model === 'count'){   // prepara os vídeos que voam, um de cada vez
+      const fly = []; for (let k = 0; k < NP(); k++) if (state.videos[k] && state.videos[k].mode === 'seek') fly.push(state.videos[k]);
+      for (let i = 0; i < fly.length; i++){
+        msg.textContent = tr('prepVideo', { i: i + 1, n: fly.length });
+        try { await captureFrames(fly[i], { limit: 3, rate: 1, size: 360 }); } catch (e){ console.warn('vídeo ficou como foto:', e); }
+      }
+      msg.textContent = tr('gerando');
+    }
     if (!('VideoEncoder' in window)) throw new Error('sem VideoEncoder');
     if (FORCE_RT) throw new Error('teste da gravação em tempo real');
     const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
@@ -1145,19 +1153,20 @@ async function loadMedia(file, max = 1000){
   return { img, video: { el: v, url, mode: 'seek', fails: 0, duration: isFinite(v.duration) && v.duration > 0 ? v.duration : 1, frames: null, cache: new Map(), cur: null, want: -1 } };
 }
 // plano B: toca o vídeo escondido (em meia velocidade) e guarda quadros pequenos
-async function captureFrames(vid){
+async function captureFrames(vid, opt = {}){
+  const LIM = opt.limit || VMAX, RATE = opt.rate || VRATE, SIZE = opt.size || 400;
   if (vid.mode === 'frames') return;
   const v = vid.el; v.dataset.cap = '1';
   v.style.cssText = 'position:fixed;left:50%;top:50%;width:90px;height:90px;object-fit:cover;transform:translate(-50%,-50%);z-index:49;pointer-events:none';
   document.body.appendChild(v);
   try {
     v.pause(); await seekTo(v, 0);
-    const W0 = v.videoWidth || 720, H0 = v.videoHeight || 1280, k = Math.min(1, 400 / Math.max(W0, H0));
+    const W0 = v.videoWidth || 720, H0 = v.videoHeight || 1280, k = Math.min(1, SIZE / Math.max(W0, H0));
     const c = document.createElement('canvas'); c.width = Math.round(W0 * k); c.height = Math.round(H0 * k);
     const g = c.getContext('2d');
-    const limit = Math.min(VMAX, vid.duration);
+    const limit = Math.min(LIM, vid.duration);
     const frames = []; let next = 0;
-    try { v.playbackRate = VRATE; } catch (e) {}
+    try { v.playbackRate = RATE; } catch (e) {}
     await v.play();
     await new Promise(done => {
       const grab = () => {
@@ -1171,7 +1180,7 @@ async function captureFrames(vid){
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(grab); else requestAnimationFrame(grab);
       };
       v.onended = done;
-      setTimeout(done, (limit / VRATE + 6) * 1000);   // segurança
+      setTimeout(done, (limit / RATE + 6) * 1000);   // segurança
       grab();
     });
     v.pause();
