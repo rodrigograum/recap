@@ -270,7 +270,8 @@ const INTRO = 0.7;
 const HOOK_IN = 1.3, HOOK_OUT = 0.25;
 const OUTRO = () => state.motion ? 0.05 : (state.finale && state.model !== 'count') ? 2.8 : 1.3;   // o final do álbum novo precisa de mais tempo
 let SLOT = 1.0;                                 // segundos de cada foto (a pessoa escolhe)
-const baseDur = () => INTRO + N * SLOT + OUTRO();
+const MI = () => state.motion ? 1.4 : 0;          // abertura embaçada do stop motion
+const baseDur = () => INTRO + MI() + N * SLOT + OUTRO();
 const HOOKT = () => (state.hook === 'off' || (state.hook === 'free' && !(state.hookText || '').trim())) ? 0 : HOOK_IN + HOOK_OUT;   // a abertura vem antes das fotos
 const dur = () => HOOKT() + baseDur();
 const hasNext = k => k < N - 1 || state.finale; // a foto tem alguém depois dela?
@@ -494,7 +495,7 @@ function poseScene(t){
 
 // ---------- vídeos dentro da moldura ----------
 // o vídeo começa quando o cartão dele começa a subir e repete se for curto
-const vstart = k => k === 'bg' ? 0 : state.model === 'count' ? flyStart(k) : state.motion ? S(k) : S(k) - 0.12;
+const vstart = k => k === 'bg' ? 0 : state.model === 'count' ? flyStart(k) : state.motion ? S(k) + MI() : S(k) - 0.12;
 const vtime = (k, t, v) => (state.motion ? Math.floor(Math.max(0, t - vstart(k)) * MOT_FPS) / MOT_FPS : Math.max(0, t - vstart(k))) % Math.max(0.1, v.duration - 0.05);
 function activeK(k, t){
   if (k === 'bg') return state.model === 'count';
@@ -848,7 +849,7 @@ function renderCount(g, t0){
 }
 // ---------- modelo stop motion: tela cheia, uma foto ou vídeo por vez, imagem andando aos trancos ----------
 const MOT_FPS = 30 / 4.6;                          // ~6,5 quadros por segundo, igual ao vídeo das montanhas
-const motionK = t => Math.max(0, Math.min(N - 1, Math.floor((t - INTRO) / SLOT)));
+const motionK = t => Math.max(0, Math.min(N - 1, Math.floor((t - INTRO - MI()) / SLOT)));
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 // onde a cena anterior fica, pequenina, dentro da próxima (cx, cy, escala)
 const MOT_INS = [[0.74,0.26,0.27],[0.27,0.72,0.23],[0.70,0.30,0.30],[0.30,0.27,0.22],[0.72,0.70,0.25],[0.75,0.24,0.24],[0.28,0.30,0.26],[0.70,0.72,0.22],[0.30,0.70,0.27]];
@@ -871,15 +872,16 @@ function motionImg(k, t){
 }
 function renderMotion(g, t){
   const k = motionK(t), step = Math.floor(t * MOT_FPS);
-  const local = Math.max(0, t - S(k)), q = Math.floor(local * MOT_FPS) / MOT_FPS;
+  const local = Math.max(0, t - S(k) - MI()), q = Math.floor(local * MOT_FPS) / MOT_FPS;
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  if (t < INTRO + MI()){ motionIntro(g, t, step); return; }
   // tremidinho a cada passo, como câmera na mão
   const jx = Math.round((hash(k, step) - 0.5) * 9), jy = Math.round((hash(step, k) - 0.5) * 7);
   g.save(); g.beginPath(); g.rect(0, MFY, MFW, MFH); g.clip();
   g.translate(jx, jy); g.imageSmoothingQuality = 'high';
   drawCover(g, motionImg(k, t), 0, MFY, MFW, MFH, 1.03);
   // a cena anterior entra pequenininha num canto (a 1ª recebe a última, pra fechar o ciclo)
-  const pk = k > 0 ? k - 1 : N - 1, prev = lookedImg(state.photos[pk]);
+  const prev = k > 0 ? lookedImg(state.photos[k - 1]) : null;   // a 1ª vem depois da abertura embaçada
   if (prev){
     const [cx, cy, sc] = k > 0 ? MOT_INS[(k - 1) % MOT_INS.length] : [0.74, 0.27, 0.25];
     const p = Math.min(1, q / 0.6), e = 1 - (1 - p) * (1 - p);
@@ -895,14 +897,41 @@ function renderMotion(g, t){
   const vg = g.createRadialGradient(W / 2, H / 2, MFH * 0.35, W / 2, H / 2, MFW * 0.72);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = vg; g.fillRect(0, MFY - 10, MFW, MFH + 20);
   g.restore();
-  // título em cima do quadro no começo e o mês embaixo, na faixa preta
-  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
-  const ta = clamp(1 - (t - (INTRO + 0.9)) / 0.4);
-  if (ta > 0 && state.title){ g.globalAlpha = ta; g.font = '700 96px Caveat'; g.fillText(state.title, W / 2, MFY - 70); }
-  g.globalAlpha = 1; g.font = '700 80px Caveat';
-  const lab = labelFor(k); if (lab) g.fillText(lab, W / 2, MFY + MFH + 110);
-  const city = state.place === 'on' ? (state.cities[k] || '').trim() : '';
-  if (city){ g.font = '600 50px Caveat'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(city, W / 2, MFY + MFH + 175); }
+  // mês (e cidade) dentro do quadro, embaixo
+  const lab = labelFor(k), city = state.place === 'on' ? (state.cities[k] || '').trim() : '';
+  const txt = [lab, city].filter(Boolean).join(' · ');
+  if (txt){
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 16;
+    let fs = 76; g.font = `700 ${fs}px Caveat`;
+    while (fs > 40 && g.measureText(txt).width > MFW - 120){ fs -= 4; g.font = `700 ${fs}px Caveat`; }
+    g.fillText(txt, W / 2 + jx, MFY + MFH - 34 + jy); g.shadowBlur = 0;
+  }
+}
+// abertura: a primeira foto embaçada no quadro, com o título por cima
+let blurCache = { src: null, c: null };
+function blurOf(src){
+  if (blurCache.src === src && blurCache.c) return blurCache.c;
+  const small = document.createElement('canvas'); small.width = 54; small.height = 36;
+  const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; drawCover(sg, src, 0, 0, 54, 36, 1);
+  const mid = document.createElement('canvas'); mid.width = 216; mid.height = 144;
+  const mg = mid.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(small, 0, 0, 216, 144);
+  blurCache = { src, c: mid }; return mid;
+}
+function motionIntro(g, t, step){
+  const src = lookedImg(state.photos[0]) || placeholder(0);
+  const jx = Math.round((hash(-1, step) - 0.5) * 9), jy = Math.round((hash(step, -1) - 0.5) * 7);
+  g.save(); g.beginPath(); g.rect(0, MFY, MFW, MFH); g.clip();
+  g.imageSmoothingQuality = 'high'; g.drawImage(blurOf(src), jx - 20, MFY + jy - 14, MFW + 40, MFH + 28);
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, MFY, MFW, MFH);
+  g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.16; g.drawImage(grainOf(step), 0, MFY, MFW, MFH);
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  const a = clamp(t / 0.35);
+  g.globalAlpha = a; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24;
+  let fs = 150; g.font = `700 ${fs}px Caveat`;
+  while (fs > 70 && g.measureText(state.title || '').width > MFW - 140){ fs -= 6; g.font = `700 ${fs}px Caveat`; }
+  g.fillText(state.title || '', W / 2 + jx, MFY + MFH / 2 + jy);
+  g.restore(); g.shadowBlur = 0; g.globalAlpha = 1;
 }
 function renderAt(g, tt){
   const t = Math.max(0, tt - HOOKT());
