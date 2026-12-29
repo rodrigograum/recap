@@ -253,9 +253,12 @@ const W = 1080, H = 1920, FPS = 30, N = 12, NMAX = 24;
 // quantas fotos entram no vídeo: 24 só no modelo contagem com a opção ligada
 const NP = () => state.model === 'count' && state.extra ? NMAX : N;
 const INTRO = 0.7;
+const HOOK_IN = 1.3, HOOK_OUT = 0.25;
 const OUTRO = () => (state.finale && state.model !== 'count') ? 2.8 : 1.3;   // o final do álbum novo precisa de mais tempo
 let SLOT = 1.0;                                 // segundos de cada foto (a pessoa escolhe)
-const dur = () => INTRO + N * SLOT + OUTRO();
+const baseDur = () => INTRO + N * SLOT + OUTRO();
+const HOOKT = () => (state.hook === 'off' || (state.hook === 'free' && !(state.hookText || '').trim())) ? 0 : HOOK_IN + HOOK_OUT;   // a abertura vem antes das fotos
+const dur = () => HOOKT() + baseDur();
 const hasNext = k => k < N - 1 || state.finale; // a foto tem alguém depois dela?
 const COPIES = 4;                               // a fileira repete as fotos pra ficar cheia
 const MONTHS = {
@@ -506,7 +509,8 @@ function seekTo(el, want){
     el.addEventListener('seeked', done); el.currentTime = want;
   });
 }
-async function syncVideos(t, exact){
+async function syncVideos(tt, exact){
+  const t = Math.max(0, tt - HOOKT());
   const waits = [];
   const list = state.videos.map((v, k) => [v, k]);
   if (state.bgVideo) list.push([state.bgVideo, 'bg']);
@@ -696,7 +700,7 @@ function bgMediaOf(){
   return state.bgImg;
 }
 function renderCount(g, t){
-  const T = dur(), end = S(N - 1) + 0.4;
+  const T = baseDur(), end = S(N - 1) + 0.4;
   g.fillStyle = '#0d1a33'; g.fillRect(0, 0, W, H);
   // fundo: a 1ª foto ou vídeo ocupa a tela toda (foto ganha um zoom bem lento)
   g.imageSmoothingQuality = 'high';
@@ -759,8 +763,9 @@ function renderCount(g, t){
   g.font = '46px Anton'; g.fillText(tr('novoComeco'), x0 + 6, yb + 62);
   g.shadowBlur = 0; g.globalAlpha = 1;
 }
-function renderAt(g, t){
-  if (state.model === 'count'){ renderCount(g, t); drawHook(g, t); return; }
+function renderAt(g, tt){
+  const t = Math.max(0, tt - HOOKT());
+  if (state.model === 'count'){ renderCount(g, t); drawHook(g, tt); return; }
   paintVideos(t);
   poseNext(t);
   const tl = poseScene(t);
@@ -771,9 +776,8 @@ function renderAt(g, t){
   g.drawImage(gl, 0, 0);
   drawStickers(g, t);
   drawOverlay(g, t, tl);
-  drawHook(g, t);
+  drawHook(g, tt);
 }
-const HOOK_IN = 1.4, HOOK_OUT = 0.22;
 function updHookLabel(){ const o = document.querySelector('#hook option[value=h1]'); if (o) o.textContent = tr('hk1', { s: Math.round(dur()) }); }
 function hookLine(){
   if (state.hook === 'off') return '';
@@ -815,7 +819,7 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 function play(){ playing = true; t0 = performance.now(); requestAnimationFrame(loop); }
-function still(){ state.videos.forEach(v => v && v.el && v.el.pause()); renderAt(vg, state.model === 'count' ? INTRO + 4.2 * SLOT : INTRO + SLOT * 0.55); }
+function still(){ state.videos.forEach(v => v && v.el && v.el.pause()); renderAt(vg, HOOKT() + (state.model === 'count' ? INTRO + 4.2 * SLOT : INTRO + SLOT * 0.55)); }
 
 // ---------- exportar ----------
 const msg = document.getElementById('msg'), bar = document.getElementById('bar');
@@ -940,7 +944,13 @@ async function exportVideo(){
   const AC = window.AudioContext || window.webkitAudioContext;
   const actx = state.music !== 'off' && AC ? new AC() : null;
   if (actx) actx.resume().catch(() => {});
-  const musicBuf = () => state.music === 'reel' ? reelAudio(dur()) : renderMusic(state.music, dur());
+  const musicBuf = async () => {
+    const base = state.music === 'reel' ? await reelAudio(baseDur()) : await renderMusic(state.music, baseDur());
+    const off = Math.round(HOOKT() * base.sampleRate); if (!off) return base;
+    const out = new AudioBuffer({ numberOfChannels: base.numberOfChannels, length: base.length + off, sampleRate: base.sampleRate });
+    for (let c = 0; c < base.numberOfChannels; c++) out.getChannelData(c).set(base.getChannelData(c), off);
+    return out;   // a música começa junto com as fotos, depois da abertura
+  };
   let blob;
   try {
     if (!('VideoEncoder' in window)) throw new Error('sem VideoEncoder');
