@@ -533,7 +533,7 @@ async function syncVideos(tt, exact){
   await Promise.all(waits);
 }
 function syncOne(v, k, t){
-  const idx = Math.min(v.frames.length - 1, Math.floor(vtime(k, t, v) * VFPS));
+  const idx = Math.min(v.frames.length - 1, Math.floor(vtime(k, t, v) * (v.fps || VFPS)));
   if (idx === v.want) return Promise.resolve();
   v.want = idx;
   return frameOf(v, idx).then(bm => { if (v.want === idx) v.cur = bm; }).catch(() => {});
@@ -977,15 +977,17 @@ async function exportVideo(){
     for (let c = 0; c < base.numberOfChannels; c++) out.getChannelData(c).set(base.getChannelData(c), off);
     return out;   // a música começa junto com as fotos, depois da abertura
   };
-  let blob, rtReason = '';
+  let blob, rtReason = ''; let vTot = 0, vOk = 0, vWhy = '';
   try {
     if (state.model === 'count'){   // prepara os vídeos que voam, um de cada vez
+      vTot = 0; vOk = 0; vWhy = '';
       const fly = []; for (let k = 0; k < NP(); k++) if (state.videos[k] && state.videos[k].mode === 'seek') fly.push(state.videos[k]);
       for (let i = 0; i < fly.length; i++){
         msg.textContent = tr('prepVideo', { i: i + 1, n: fly.length });
-        try { await decodeFrames(fly[i], { limit: 4, size: 480 }); }
-        catch (e){ console.warn('leitura direta falhou, tocando o vídeo:', e); try { await captureFrames(fly[i], { limit: 3, rate: 1, size: 360 }); } catch (e2){ console.warn('vídeo ficou como foto:', e2); } }
+        try { await decodeFrames(fly[i], { limit: fly.length > 12 ? 3 : 4, size: 480, fps: 30 }); vOk++; }
+        catch (e){ vWhy = String(e && e.message || e).slice(0, 60); console.warn('leitura direta falhou, tocando o vídeo:', e); try { await captureFrames(fly[i], { limit: 3, rate: 1, size: 360 }); } catch (e2){ console.warn('vídeo ficou como foto:', e2); } }
       }
+      vTot = fly.length;
       msg.textContent = tr('gerando');
     }
     if (!('VideoEncoder' in window)) throw new Error('sem VideoEncoder');
@@ -1031,7 +1033,7 @@ async function exportVideo(){
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     }
   };
-  msg.textContent = tr('pronto') + (rtReason ? ' [modo reserva: ' + rtReason + ']' : '');
+  msg.textContent = tr('pronto') + (rtReason ? ' [modo reserva: ' + rtReason + ']' : '') + (vTot && vOk < vTot ? ' [vídeos lidos direto: ' + vOk + ' de ' + vTot + (vWhy ? ' — ' + vWhy : '') + ']' : '');
   btn.disabled = false; still(); showResult(url);
   return blob;
 }
@@ -1156,13 +1158,22 @@ async function decodeFrames(vid, opt = {}){
   while (!info && !failed && pos < src.size && guard++ < 400) pos = await feed(pos, 1 << 20);
   if (!info) throw new Error(failed ? 'mp4: ' + failed : 'mp4 sem índice');
   const tr = info.videoTracks && info.videoTracks[0]; if (!tr) throw new Error('sem trilha de vídeo');
-  const trak = file.getTrackById(tr.id); let desc = null;
+  const trak = file.getTrackById(tr.id); let desc = null; const codecs = [tr.codec];
   for (const e of trak.mdia.minf.stbl.stsd.entries){
     const box = e.avcC || e.hvcC || e.vpcC || e.av1C;
-    if (box){ const st = new MP4Box.DataStream(undefined, 0, MP4Box.DataStream.BIG_ENDIAN); box.write(st); desc = new Uint8Array(st.buffer, 8); break; }
+    if (box){ const st = new MP4Box.DataStream(undefined, 0, MP4Box.DataStream.BIG_ENDIAN); box.write(st); desc = new Uint8Array(st.buffer, 8); }
+    // vídeos HDR do iPhone (Dolby Vision, "dvh1"): por dentro são HEVC comum, então lê como HEVC
+    if (e.hvcC){
+      try { const c = MP4Box.BoxParser.hvc1SampleEntry.prototype.getCodec.call(e).replace(/^dvh1/, 'hvc1').replace(/^dvhe/, 'hev1'); codecs.push(c, c.replace(/^hev1/, 'hvc1')); } catch (x) {}
+    }
+    if (box) break;
   }
-  const cfg = { codec: tr.codec, codedWidth: tr.video.width, codedHeight: tr.video.height, ...(desc ? { description: desc } : {}) };
-  if (!(await VideoDecoder.isConfigSupported(cfg)).supported) throw new Error('codec ' + tr.codec);
+  let cfg = null;
+  for (const codec of codecs){
+    const c = { codec, codedWidth: tr.video.width, codedHeight: tr.video.height, ...(desc ? { description: desc } : {}) };
+    try { if ((await VideoDecoder.isConfigSupported(c)).supported){ cfg = c; break; } } catch (x) {}
+  }
+  if (!cfg) throw new Error('codec ' + codecs.join('/'));
   // giro do vídeo (os do iPhone em pé vêm deitados com uma marcação de giro)
   const mx = tr.matrix || [65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824];
   const rot = ((Math.round(Math.atan2(mx[1], mx[0]) * 180 / Math.PI) % 360) + 360) % 360;
@@ -1170,11 +1181,12 @@ async function decodeFrames(vid, opt = {}){
   const k = Math.min(1, SIZE / Math.max(sw, sh));
   const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-  const total = Math.max(1, Math.round(Math.min(LIM, tr.duration / tr.timescale || LIM) * VFPS));
+  const FPS = opt.fps || VFPS;
+  const total = Math.max(1, Math.round(Math.min(LIM, tr.duration / tr.timescale || LIM) * FPS));
   const shots = new Array(total).fill(null); let lastShot = null, base = 0;
   const dec = new VideoDecoder({
     output: f => {
-      const t = f.timestamp / 1e6 - base, i = Math.round(t * VFPS);
+      const t = f.timestamp / 1e6 - base, i = Math.round(t * FPS);
       if (i >= 0 && i < total && !shots[i]){
         g.save(); g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180);
         const dw = (rot % 180 ? c.height : c.width), dh = (rot % 180 ? c.width : c.height);
@@ -1202,7 +1214,7 @@ async function decodeFrames(vid, opt = {}){
   const first = shots.find(Boolean); if (!first) throw new Error('nenhum quadro');
   for (let i = 0; i < total; i++) if (!shots[i]) shots[i] = first;
   const blobs = await Promise.all(shots);
-  vid.frames = blobs; vid.duration = blobs.length / VFPS; vid.mode = 'frames'; vid.want = -1; vid.cache = new Map();
+  vid.frames = blobs; vid.fps = FPS; vid.duration = blobs.length / FPS; vid.mode = 'frames'; vid.want = -1; vid.cache = new Map();
 }
 // plano B: toca o vídeo escondido (em meia velocidade) e guarda quadros pequenos
 async function captureFrames(vid, opt = {}){
