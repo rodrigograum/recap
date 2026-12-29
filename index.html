@@ -1140,16 +1140,21 @@ async function loadMedia(file, max = 1000){
   // capa: um quadro do começo do vídeo
   await seekTo(v, Math.min(0.1, (v.duration || 1) / 2));
   const img = await shrink(v, v.videoWidth || 720, v.videoHeight || 1280); img.__video = true;
-  return { img, video: { el: v, url, mode: 'seek', fails: 0, duration: isFinite(v.duration) && v.duration > 0 ? v.duration : 1, frames: null, cache: new Map(), cur: null, want: -1 } };
+  return { img, video: { el: v, url, file, mode: 'seek', fails: 0, duration: isFinite(v.duration) && v.duration > 0 ? v.duration : 1, frames: null, cache: new Map(), cur: null, want: -1 } };
 }
 // lê os quadros direto do arquivo com o decodificador do aparelho: não toca o vídeo, não pula quadro, nada aparece na tela
 async function decodeFrames(vid, opt = {}){
   if (!('VideoDecoder' in window)) throw new Error('sem VideoDecoder');
   const LIM = opt.limit || 4, SIZE = opt.size || 480;
   const MP4Box = await import('mp4box');
-  const data = await (await fetch(vid.url)).arrayBuffer(); data.fileStart = 0;
+  // lê o arquivo aos pedaços (só o começo e o índice), nunca o vídeo inteiro na memória
+  const src = vid.file || await (await fetch(vid.url)).blob();
   const file = MP4Box.createFile();
-  const info = await new Promise((ok, bad) => { file.onReady = ok; file.onError = bad; file.appendBuffer(data); file.flush(); setTimeout(() => bad(new Error('mp4 não abriu')), 8000); });
+  let info = null, failed = null, pos = 0, guard = 0;
+  file.onReady = i => { info = i; }; file.onError = e => { failed = e; };
+  const feed = async (from, size) => { const buf = await src.slice(from, from + size).arrayBuffer(); buf.fileStart = from; return file.appendBuffer(buf); };
+  while (!info && !failed && pos < src.size && guard++ < 400) pos = await feed(pos, 1 << 20);
+  if (!info) throw new Error(failed ? 'mp4: ' + failed : 'mp4 sem índice');
   const tr = info.videoTracks && info.videoTracks[0]; if (!tr) throw new Error('sem trilha de vídeo');
   const trak = file.getTrackById(tr.id); let desc = null;
   for (const e of trak.mdia.minf.stbl.stsd.entries){
@@ -1181,19 +1186,17 @@ async function decodeFrames(vid, opt = {}){
     error: e => console.warn(e)
   });
   dec.configure(cfg);
-  const samples = await new Promise(ok => {
-    const out = []; const until = (LIM + 0.6) * tr.timescale;
-    file.onSamples = (id, u, list) => { for (const sm of list){ out.push(sm); } if (!list.length || list[list.length - 1].dts > until || out.length >= tr.nb_samples) ok(out); };
-    file.setExtractionOptions(tr.id, null, { nbSamples: 60 }); file.start();
-    setTimeout(() => ok(out), 6000);
-  });
-  base = samples.length ? Math.min(...samples.slice(0, 30).map(sm => sm.cts / sm.timescale)) : 0;
-  for (const sm of samples){
-    if (sm.dts > (LIM + 0.6) * sm.timescale) break;
-    dec.decode(new EncodedVideoChunk({ type: sm.is_sync ? 'key' : 'delta', timestamp: Math.round(1e6 * sm.cts / sm.timescale), duration: Math.round(1e6 * sm.duration / sm.timescale), data: sm.data }));
-    if (dec.decodeQueueSize > 12) await new Promise(r => setTimeout(r, 0));
+  // o índice diz onde fica cada quadro no arquivo: lê só os do começo, um por um
+  const until = (LIM + 0.6) * tr.timescale;
+  const list = (trak.samples || []).filter(sm => sm.dts <= until);
+  if (!list.length) throw new Error('sem quadros no índice');
+  base = Math.min(...list.slice(0, 30).map(sm => sm.cts / sm.timescale));
+  for (const sm of list){
+    const data = await src.slice(sm.offset, sm.offset + sm.size).arrayBuffer();
+    dec.decode(new EncodedVideoChunk({ type: sm.is_sync ? 'key' : 'delta', timestamp: Math.round(1e6 * sm.cts / sm.timescale), duration: Math.round(1e6 * sm.duration / sm.timescale), data }));
+    while (dec.decodeQueueSize > 3) await new Promise(r => setTimeout(r, 4));
   }
-  await dec.flush(); dec.close(); file.stop && file.stop();
+  await dec.flush(); dec.close();
   // quadros que faltarem repetem o anterior
   let prev = null; for (let i = 0; i < total; i++){ if (shots[i]) prev = shots[i]; else shots[i] = prev; }
   const first = shots.find(Boolean); if (!first) throw new Error('nenhum quadro');
