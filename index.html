@@ -106,8 +106,8 @@
     <div class="box">
       <h2 data-t="s1">1. escolha as fotos ou vídeos</h2>
       <div class="modelPick">
-        <button type="button" class="modelBtn on" data-model="polaroid"><span class="mIco">🖼️</span><b data-t="oModPol">polaroids 3D</b><small data-t="dModPol">fotos em polaroids girando em 3D</small></button>
-        <button type="button" class="modelBtn" data-model="count"><span class="mIco">✨</span><b data-t="mCount">contagem 2026 → 2027</b><small data-t="dModCount">fotos voando sobre um fundo seu</small></button>
+        <button type="button" class="modelBtn on" data-model="count"><span class="mIco">✨</span><b data-t="mCount">contagem 2026 → 2027</b><small data-t="dModCount">fotos voando sobre um fundo seu</small></button>
+        <button type="button" class="modelBtn" data-model="polaroid"><span class="mIco">🖼️</span><b data-t="oModPol">polaroids 3D</b><small data-t="dModPol">fotos em polaroids girando em 3D</small></button>
       </div>
       <div class="modelPick countOnly" id="extraPick">
         <button type="button" class="modelBtn extraBtn on" data-extra="12"><b data-t="oX12">12 fotos ou vídeos</b><small data-t="dX12">uma por mês</small></button>
@@ -262,7 +262,7 @@ const I18N = {"h1": {"pt": "recap do ano", "en": "year recap", "es": "resumen de
 let LANG = (() => { try { const v = localStorage.getItem('recapLang'); if (v) return v; } catch(e){}
   const n = (navigator.language || 'pt').slice(0,2); return n === 'es' ? 'es' : n === 'en' ? 'en' : 'pt'; })();
 const tr = (k, vars) => { let x = (I18N[k] && I18N[k][LANG]) || k; if (vars) for (const v in vars) x = x.replace('{'+v+'}', vars[v]); return x; };
-const state = { model: 'polaroid', extra: false, hook: 'off', hookText: '', bgImg: null, bgVideo: null, photos: Array(NMAX).fill(null), labels: Array(NMAX).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', music: 'soft', custom: Array(NMAX).fill(''), videos: Array(NMAX).fill(null), place: 'off', geo: Array(NMAX).fill(null), cities: Array(NMAX).fill('') };
+const state = { model: 'count', extra: false, hook: 'off', hookText: '', bgImg: null, bgVideo: null, photos: Array(NMAX).fill(null), labels: Array(NMAX).fill(''), title: 'meu 2026:', labelMode: 'pt', bg: 'photo', stickers: 'off', after: 'back', finale: true, finaleText: '2027', music: 'soft', custom: Array(NMAX).fill(''), videos: Array(NMAX).fill(null), place: 'off', geo: Array(NMAX).fill(null), cities: Array(NMAX).fill('') };
 
 // ---------- utilidades ----------
 const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x));
@@ -1408,7 +1408,7 @@ if (params.has('teste')){
 if (params.get('stickers')) state.stickers = params.get('stickers');
 if (params.get('music')) state.music = params.get('music');
 if (params.get('hook')) state.hook = params.get('hook');
-if (params.get('model')){ state.model = params.get('model'); document.getElementById('model').value = state.model; document.querySelectorAll('.modelBtn[data-model]').forEach(b => b.classList.toggle('on', b.dataset.model === state.model)); document.body.classList.toggle('count', state.model === 'count'); syncReelOption(!params.get('music')); }
+{ state.model = params.get('model') || 'count'; document.getElementById('modelNote').hidden = state.model !== 'count'; document.getElementById('model').value = state.model; document.querySelectorAll('.modelBtn[data-model]').forEach(b => b.classList.toggle('on', b.dataset.model === state.model)); document.body.classList.toggle('count', state.model === 'count'); syncReelOption(!params.get('music')); }
 if (params.get('place') === 'on'){ state.place = 'on'; state.cities = ['Atlanta','Blowing Rock','São Luís','Township of Very Long City Name Here','','Boone','Grajaú','','Nova Iorque','Hickory','','Asheville']; document.getElementById('place').value = 'on'; }
 if (params.get('slot')) SLOT = Number(params.get('slot'));
 if (params.get('extra') === 'on'){
