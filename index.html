@@ -488,7 +488,7 @@ const vstart = k => k === 'bg' ? 0 : state.model === 'count' ? flyStart(k) : S(k
 const vtime = (k, t, v) => Math.max(0, t - vstart(k)) % Math.max(0.1, v.duration - 0.05);
 function activeK(k, t){
   if (k === 'bg') return state.model === 'count';
-  if (state.model === 'count') return t > flyStart(k) - 0.1 && t < flyStart(k) + FLY_LIFE() + 0.1;
+  if (state.model === 'count') return t > flyStart(k) - 0.1 && t < flyStart(k) + flyLife(k) + 0.1;
   // no modo "fundo" o vídeo continua tocando enquanto o cartão está visível lá atrás
   if (state.after === 'back' && hasNext(k)) return upOf(k, t) > 0.001 && (t - (S(k + 1) - 0.22)) / SLOT < 4.6;
   return liftOf(k, t) > 0.001;
@@ -683,6 +683,8 @@ function poseNext(t){
 // ---------- modelo "contagem": vídeo de fundo, fotos voando e 2026 virando 2027 ----------
 const flyStart = k => INTRO + k * SLOT * N / NP() - 0.3;                      // cada foto sai junto com o seu momento da música
 const FLY_LIFE = () => Math.max(7, 6.5 * SLOT);
+// cada foto viaja até o fim do vídeo: sai rápido do centro e vai freando, então todas continuam na tela
+const flyLife = k => Math.max(3.2, baseDur() - flyStart(k) + 0.25);
 const FLY_DIRS = [-2.45, -0.62, 2.55, 0.55, -2.0, -1.05, 2.2, 0.95, -2.75, -0.3, 2.85, 1.3];   // ângulos de saída
 function mediaOf(k, t){
   const v = state.videos[k];
@@ -730,17 +732,18 @@ function renderCount(g, t){
   // fotos voando: nascem pequenas perto do centro e aceleram pras bordas, crescendo
   const live = [];
   for (let k = 0; k < NP(); k++){
-    const p = (t - flyStart(k)) / FLY_LIFE();
-    if (p > -0.02 && p < 1.15) live.push([k, p]);
+    const p = (t - flyStart(k)) / flyLife(k);
+    if (p > -0.02 && p < 1.02) live.push([k, p]);
   }
   live.sort((a, b) => a[1] - b[1]);   // as mais novas ficam atrás, as que estão saindo na frente
   live.reverse();
   for (const [k, p0] of live){
     const p = Math.max(0, p0), a = FLY_DIRS[k % FLY_DIRS.length] + (k >= N ? 0.42 : 0);
-    const e = Math.pow(p, 1.6);
-    const cx = W / 2 + Math.cos(a) * e * 760 + Math.cos(a) * 80;
-    const cy = 905 + Math.sin(a) * e * 1150 + Math.sin(a) * 60;
-    const sc = 0.4 + 0.9 * Math.pow(p, 1.3);
+    const e = 1 - Math.pow(1 - Math.min(1, p), 2.4);          // começa rápido e freia perto do fim
+    const rr = 0.72 + 0.28 * (((k * 7) % 5) / 4);               // umas param mais pra dentro, outras mais na borda
+    const cx = W / 2 + Math.cos(a) * (80 + e * 600 * rr);
+    const cy = 905 + Math.sin(a) * (60 + e * 900 * rr);
+    const sc = (0.38 + 0.72 * e) * (NP() > N ? 0.8 : 1);
     const m = mediaOf(k, t), [iw, ih] = dims(m); if (!iw || !ih) continue;
     const base = 340 * sc, ar = iw / ih;
     const w = ar >= 1 ? base * 1.18 : base * 1.18 * ar * 1.25, h = w / ar;
