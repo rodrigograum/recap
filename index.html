@@ -1880,7 +1880,7 @@ function showCounter(v){
   counterVal = v;
   document.getElementById('counterN').textContent = v.toLocaleString(LANG === 'en' ? 'en-US' : LANG === 'es' ? 'es-AR' : 'pt-BR');
   document.getElementById('counterTxt').textContent = tr(v === 1 ? 'counter1' : 'counterN');
-  document.getElementById('counter').hidden = false;
+  document.getElementById('counter').hidden = !new URLSearchParams(location.search).has('contador');   // oculto; aparece só com ?contador
 }
 async function countVideo(){
   if (params.has('teste')) return;
